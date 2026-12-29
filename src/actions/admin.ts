@@ -1,0 +1,127 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { getDetail } from "@/lib/anilist/browse";
+import { requireAdmin } from "@/lib/auth";
+
+const link = z.url({ protocol: /^https?$/ });
+const optionalLink = z.union([z.literal("").transform(() => null), link]);
+const optionalText = z.string().trim().transform((v) => v || null);
+const optionalInt = z.union([z.literal("").transform(() => null), z.coerce.number().int().min(0)]);
+
+const animeSchema = z.object({
+  title: z.string().trim().min(1),
+  media_type: z.enum(["anime", "movie", "series"]),
+  description: optionalText,
+  cover_url: optionalLink,
+  banner_url: optionalLink,
+  trailer_url: optionalLink,
+  genres: z.string().transform((v) => v.split(",").map((g) => g.trim()).filter(Boolean)),
+  year: optionalInt,
+  total_episodes: optionalInt,
+});
+
+const episodeSchema = z.object({
+  anime_id: z.coerce.number().int().positive(),
+  number: z.coerce.number().int().positive(),
+  title: optionalText,
+  video_url: link,
+  thumbnail_url: optionalLink,
+  duration: optionalInt,
+});
+
+function done(path: string, message: string): never {
+  revalidatePath("/");
+  redirect(`${path}${path.includes("?") ? "&" : "?"}msg=${encodeURIComponent(message)}`);
+}
+
+export async function saveAnime(form: FormData) {
+  const db = await requireAdmin();
+  const parsed = animeSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) done("/admin/anime", "Check the form: title and links");
+  const id = Number(form.get("id"));
+  const { error } = id ? await db.from("anime").update(parsed.data).eq("id", id) : await db.from("anime").insert(parsed.data);
+  done("/admin/anime", error ? error.message : "Saved");
+}
+
+export async function importAnime(form: FormData) {
+  const db = await requireAdmin();
+  const id = Number(form.get("anilist_id"));
+  if (!Number.isInteger(id) || id < 1) done("/admin/anime", "Enter a valid AniList ID");
+  const m = await getDetail(id).catch(() => null);
+  if (!m) done("/admin/anime", "AniList import failed");
+  const { error } = await db.from("anime").upsert(
+    {
+      anilist_id: m.id,
+      title: m.title.english ?? m.title.romaji,
+      title_english: m.title.english,
+      description: m.description?.replace(/<[^>]*>/g, "") ?? null,
+      cover_url: m.coverImage.extraLarge,
+      banner_url: m.bannerImage,
+      genres: m.genres,
+      year: m.seasonYear,
+      format: m.format,
+      status: m.status,
+      studio: m.studios.nodes[0]?.name ?? null,
+      score: m.averageScore,
+      total_episodes: m.episodes,
+      trailer_url: m.trailer?.site === "youtube" ? `https://www.youtube.com/watch?v=${m.trailer.id}` : null,
+    },
+    { onConflict: "anilist_id" },
+  );
+  done("/admin/anime", error ? error.message : "Imported");
+}
+
+export async function deleteAnime(form: FormData) {
+  const db = await requireAdmin();
+  const { error } = await db.from("anime").delete().eq("id", Number(form.get("id")));
+  done("/admin/anime", error ? error.message : "Deleted");
+}
+
+export async function saveEpisode(form: FormData) {
+  const db = await requireAdmin();
+  const path = `/admin/episodes?anime=${Number(form.get("anime_id"))}`;
+  const parsed = episodeSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) done(path, "Check the number and links");
+  const subtitles = String(form.get("subtitles") ?? "")
+    .split("\n")
+    .map((line) => line.split("|").map((part) => part.trim()))
+    .filter(([label, lang, url]) => label && lang && link.safeParse(url).success)
+    .map(([label, lang, url]) => ({ label, lang, url }));
+  const row = { ...parsed.data, subtitles };
+  const id = Number(form.get("id"));
+  const { error } = id ? await db.from("episodes").update(row).eq("id", id) : await db.from("episodes").insert(row);
+  done(path, error ? error.message : "Saved");
+}
+
+export async function bulkEpisodes(form: FormData) {
+  const db = await requireAdmin();
+  const animeId = Number(form.get("anime_id"));
+  const path = `/admin/episodes?anime=${animeId}`;
+  const lines = String(form.get("lines") ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+  const rows = lines.map((line) => {
+    const [number, title, ...url] = line.split("|").map((part) => part.trim());
+    return episodeSchema.safeParse({ anime_id: animeId, number, title, video_url: url.join("|"), thumbnail_url: "", duration: "" });
+  });
+  const bad = rows.findIndex((r) => !r.success);
+  if (!rows.length || bad >= 0) done(path, `Check line ${bad + 1}`);
+  const { error } = await db.from("episodes").upsert(
+    rows.map((r) => ({ anime_id: animeId, number: r.data!.number, title: r.data!.title, video_url: r.data!.video_url })),
+    { onConflict: "anime_id,number" },
+  );
+  done(path, error ? error.message : `${rows.length} episodes saved`);
+}
+
+export async function toggleEpisode(form: FormData) {
+  const db = await requireAdmin();
+  const { error } = await db.from("episodes").update({ is_active: form.get("active") !== "true" }).eq("id", Number(form.get("id")));
+  done(`/admin/episodes?anime=${Number(form.get("anime_id"))}`, error ? error.message : "Updated");
+}
+
+export async function deleteEpisode(form: FormData) {
+  const db = await requireAdmin();
+  const { error } = await db.from("episodes").delete().eq("id", Number(form.get("id")));
+  done(`/admin/episodes?anime=${Number(form.get("anime_id"))}`, error ? error.message : "Deleted");
+}
