@@ -1,7 +1,7 @@
 import "server-only";
 import type { Media } from "./types";
 
-const CARD = `id title { english romaji } coverImage { extraLarge large } bannerImage description(asHtml: false) genres averageScore format seasonYear`;
+const CARD = `id idMal title { english romaji } coverImage { extraLarge large } bannerImage description(asHtml: false) genres averageScore format seasonYear`;
 
 export const GENRES = ["Action", "Adventure", "Comedy", "Drama", "Fantasy", "Horror", "Mystery", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural", "Thriller"];
 export const FORMATS = ["TV", "MOVIE", "OVA", "ONA", "SPECIAL"];
