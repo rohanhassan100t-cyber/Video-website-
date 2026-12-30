@@ -35,6 +35,8 @@ const episodeSchema = z.object({
 
 function done(path: string, message: string): never {
   revalidatePath("/");
+  revalidatePath("/admin/sources");
+  revalidatePath("/watch");
   redirect(`${path}${path.includes("?") ? "&" : "?"}msg=${encodeURIComponent(message)}`);
 }
 
@@ -159,4 +161,22 @@ export async function setPersonalVideoMode(form: FormData) {
     { onConflict: "key" },
   );
   done("/admin/episodes", error ? error.message : enabled ? "Personal video sources are public" : "Personal video sources are private");
+}
+
+export async function saveGlobalVideoSources(form: FormData) {
+  const db = await requireAdmin();
+  const slots = Array.from({ length: 5 }, (_, index) => {
+    const n = index + 1;
+    const label = String(form.get(`source_${n}_label`) ?? `Source ${n}`).trim().slice(0, 60) || `Source ${n}`;
+    const url = String(form.get(`source_${n}_url`) ?? "").trim();
+    const enabled = form.get(`source_${n}_enabled`) === "on";
+    return { id: n, label, url, enabled };
+  });
+  const invalid = slots.find((slot) => slot.url && !link.safeParse(slot.url.replaceAll("{malId}", "1").replaceAll("{episode}", "1").replaceAll("{type}", "sub")).success);
+  if (invalid) done("/admin/sources", `Source ${invalid.id}: enter a valid HTTPS or HTTP URL`);
+  const { error } = await db.from("site_settings").upsert(
+    { key: "global_video_sources", value: { slots }, updated_at: new Date().toISOString() },
+    { onConflict: "key" },
+  );
+  done("/admin/sources", error ? error.message : "Five video source slots saved");
 }
