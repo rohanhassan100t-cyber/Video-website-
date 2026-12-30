@@ -11,7 +11,7 @@ import { createPublicClient } from "@/lib/supabase/public";
 type Props = { params: Promise<{ id: string }> };
 
 const load = cache(async (id: string) => {
-  if (!/^\\d{1,9}$/.test(id)) notFound();
+  if (!/^\d{1,9}$/.test(id)) notFound();
   try {
     return await getDetail(Number(id));
   } catch (error) {
