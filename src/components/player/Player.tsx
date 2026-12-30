@@ -1,18 +1,30 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PROGRESS_KEY, read, saveProgress, type Progress, type Saved } from "@/lib/library";
 
 type Subtitle = { label: string; lang: string; url: string };
-type Props = { episodeId: number; url: string; subtitles: Subtitle[]; entry: Saved & { key: string } };
+export type VideoSource = { id: number; label: string; video_url: string };
+type Props = { episodeId: number; url: string; sources?: VideoSource[]; subtitles: Subtitle[]; entry: Saved & { key: string } };
 
-const youtubeId = (url: string) => url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([\w-]{11})/)?.[1];
+const youtubeId = (url: string) => url.match(/(?:youtu\\.be\\/|youtube\\.com\\/(?:watch\\?v=|embed\\/|shorts\\/))([\\w-]{11})/)?.[1];
 
-export default function Player({ episodeId, url, subtitles, entry }: Props) {
-  const ref = useRef<HTMLVideoElement>(null);
+export default function Player({ episodeId, url, sources = [], subtitles, entry }: Props) {
+  const videoRef = useRef<HTMLVideoElement>(null);
   const viewed = useRef(false);
   const lastSave = useRef(0);
-  const youtube = youtubeId(url);
+  const allSources = useMemo(() => [
+    { id: 0, label: "Default source", video_url: url },
+    ...sources.filter((source) => source.video_url && source.video_url !== url),
+  ], [url, sources]);
+  const [selectedId, setSelectedId] = useState(0);
+  const selected = allSources.find((source) => source.id === selectedId) ?? allSources[0];
+  const activeUrl = selected.video_url;
+  const youtube = youtubeId(activeUrl);
+
+  useEffect(() => {
+    if (!allSources.some((source) => source.id === selectedId)) setSelectedId(0);
+  }, [allSources, selectedId]);
 
   function countView() {
     if (viewed.current) return;
@@ -21,18 +33,18 @@ export default function Player({ episodeId, url, subtitles, entry }: Props) {
   }
 
   useEffect(() => {
-    const video = ref.current;
-    if (!video || !url.includes(".m3u8")) return;
+    const video = videoRef.current;
+    if (!video || youtube || !activeUrl.includes(".m3u8")) return;
     let destroy = () => {};
     let cancelled = false;
     import("hls.js").then(({ default: Hls }) => {
       if (cancelled) return;
       if (!Hls.isSupported()) {
-        video.src = url;
+        video.src = activeUrl;
         return;
       }
       const hls = new Hls();
-      hls.loadSource(url);
+      hls.loadSource(activeUrl);
       hls.attachMedia(video);
       destroy = () => hls.destroy();
     });
@@ -40,43 +52,58 @@ export default function Player({ episodeId, url, subtitles, entry }: Props) {
       cancelled = true;
       destroy();
     };
-  }, [url]);
+  }, [activeUrl, youtube]);
 
   useEffect(() => {
-    if (youtube) saveProgress({ ...entry, time: 0, duration: 0, completed: false, updatedAt: Date.now() });
-  }, [youtube, entry]);
+    const video = videoRef.current;
+    if (!video) return;
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+  }, [selectedId]);
 
   function save(force = false) {
-    const video = ref.current;
+    const video = videoRef.current;
     if (!video || !video.duration || (!force && Date.now() - lastSave.current < 5000)) return;
     lastSave.current = Date.now();
     saveProgress({ ...entry, time: video.currentTime, duration: video.duration, completed: video.currentTime / video.duration > 0.9, updatedAt: Date.now() });
   }
 
   function resume() {
-    const video = ref.current;
+    const video = videoRef.current;
     const old = read<Progress>(PROGRESS_KEY).find((p) => p.key === entry.key);
     if (video && old && !old.completed) video.currentTime = old.time;
   }
 
-  if (youtube) {
-    return <iframe src={`https://www.youtube-nocookie.com/embed/${youtube}`} title={entry.title} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen onLoad={countView} className="aspect-video w-full bg-black" />;
-  }
-
   return (
-    <video
-      ref={ref}
-      src={url.includes(".m3u8") ? undefined : url}
-      controls
-      playsInline
-      crossOrigin={subtitles.length ? "anonymous" : undefined}
-      onLoadedMetadata={resume}
-      onPlay={countView}
-      onTimeUpdate={() => save()}
-      onPause={() => save(true)}
-      className="aspect-video w-full bg-black"
-    >
-      {subtitles.map((s) => <track key={s.url} kind="subtitles" src={s.url} srcLang={s.lang} label={s.label} />)}
-    </video>
+    <section className="space-y-2">
+      {allSources.length > 1 && (
+        <div className="flex flex-wrap items-center gap-2 px-1">
+          <label htmlFor="video-source" className="text-sm text-neutral-400">Video source</label>
+          <select id="video-source" value={selectedId} onChange={(event) => setSelectedId(Number(event.target.value))} className="max-w-full rounded bg-card px-3 py-2 text-sm">
+            {allSources.map((source) => <option key={source.id} value={source.id}>{source.label}</option>)}
+          </select>
+        </div>
+      )}
+      {youtube ? (
+        <iframe key={activeUrl} src={`https://www.youtube-nocookie.com/embed/${youtube}`} title={entry.title} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen onLoad={countView} className="aspect-video w-full bg-black" />
+      ) : (
+        <video
+          key={activeUrl}
+          ref={videoRef}
+          src={activeUrl.includes(".m3u8") ? undefined : activeUrl}
+          controls
+          playsInline
+          crossOrigin={subtitles.length ? "anonymous" : undefined}
+          onLoadedMetadata={resume}
+          onPlay={countView}
+          onTimeUpdate={() => save()}
+          onPause={() => save(true)}
+          className="aspect-video w-full bg-black"
+        >
+          {subtitles.map((subtitle) => <track key={subtitle.url} kind="subtitles" src={subtitle.url} srcLang={subtitle.lang} label={subtitle.label} />)}
+        </video>
+      )}
+    </section>
   );
 }
