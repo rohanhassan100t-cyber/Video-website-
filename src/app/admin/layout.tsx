@@ -5,6 +5,7 @@ const nav = [
   { href: "/admin", label: "Overview", short: "Dashboard" },
   { href: "/admin/anime", label: "Anime Library", short: "Anime" },
   { href: "/admin/episodes", label: "Episodes & Sources", short: "Episodes" },
+  { href: "/admin/sources", label: "Global Video Sources", short: "5 Sources" },
 ];
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
