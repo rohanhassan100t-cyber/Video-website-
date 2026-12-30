@@ -9,7 +9,7 @@ import { createPublicClient } from "@/lib/supabase/public";
 type Props = { params: Promise<{ id: string; episode: string }> };
 
 const load = cache(async (id: string, episode: string) => {
-  if (!/^\\d{1,9}$/.test(id) || !/^\\d{1,5}$/.test(episode)) notFound();
+  if (!/^\d{1,9}$/.test(id) || !/^\d{1,5}$/.test(episode)) notFound();
   const db = createPublicClient();
   const [anime, episodes] = await Promise.all([
     db.from("anime").select("id,title,description,cover_url").eq("id", Number(id)).maybeSingle(),
