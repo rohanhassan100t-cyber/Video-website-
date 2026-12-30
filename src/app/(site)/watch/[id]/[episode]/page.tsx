@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 
 type Props = { params: Promise<{ id: string; episode: string }> };
 type EpisodeRow = { id: number; number: number; title: string | null; video_url: string; subtitles: unknown };
+type GlobalSlot = { id: number; label: string; url: string; enabled: boolean };
 
 const load = cache(async (id: string, episode: string) => {
   if (!/^\d{1,9}$/.test(id) || !/^\d{1,5}$/.test(episode)) notFound();
@@ -32,8 +33,7 @@ const load = cache(async (id: string, episode: string) => {
   if (episodeResult.error) throw new Error("Database error");
   const savedEpisodes = (episodeResult.data ?? []) as EpisodeRow[];
   const total = Math.min(Math.max(Number(anime?.total_episodes) || Number(detail?.episodes) || 0, ...savedEpisodes.map((e) => e.number), 1), 500);
-  const episodeCount = Math.max(total, 0);
-  const episodes: EpisodeRow[] = Array.from({ length: episodeCount }, (_, i) => {
+  const episodes: EpisodeRow[] = Array.from({ length: total }, (_, i) => {
     const number = i + 1;
     return savedEpisodes.find((e) => e.number === number) ?? { id: -number, number, title: null, video_url: "", subtitles: [] };
   });
@@ -41,26 +41,31 @@ const load = cache(async (id: string, episode: string) => {
   if (index < 0) notFound();
   const current = episodes[index];
 
-  const [{ data: modeRow }, authClient] = await Promise.all([
+  const [{ data: modeRow }, { data: globalRow }, authClient] = await Promise.all([
     db.from("site_settings").select("value").eq("key", "personal_video_mode").maybeSingle(),
+    db.from("site_settings").select("value").eq("key", "global_video_sources").maybeSingle(),
     createClient(),
   ]);
   const { data: userData } = await authClient.auth.getUser();
   const { data: isAdmin } = userData.user ? await authClient.rpc("is_admin") : { data: false };
-  const canUsePublicSources = modeRow?.value?.enabled === true;
+  const canUsePrivateSources = modeRow?.value?.enabled === true || isAdmin === true;
   const sources: VideoSource[] = [];
 
-  if (current.id > 0 && (canUsePublicSources || isAdmin === true)) {
+  if (current.id > 0 && canUsePrivateSources) {
     const result = await authClient.from("episode_video_sources").select("id,label,video_url").eq("episode_id", current.id).eq("is_active", true).order("sort_order");
     if (result.error && result.error.code !== "42P01") throw new Error("Video source database error");
     sources.push(...((result.data ?? []) as VideoSource[]));
   }
-  // VidLink is a public provider; it must not depend on the private-source visibility toggle.
+
+  const slots = (globalRow?.value?.slots ?? []) as GlobalSlot[];
   if (detail?.idMal) {
-    sources.push(
-      { id: -1001, label: "VidLink Anime (Sub)", video_url: `https://vidlink.pro/anime/${detail.idMal}/${current.number}/sub?fallback=true&autoplay=false` },
-      { id: -1002, label: "VidLink Anime (Dub)", video_url: `https://vidlink.pro/anime/${detail.idMal}/${current.number}/dub?fallback=true&autoplay=false` },
-    );
+    for (const slot of slots) {
+      if (!slot.enabled || !slot.url) continue;
+      for (const kind of ["sub", "dub"]) {
+        const videoUrl = slot.url.replaceAll("{malId}", String(detail.idMal)).replaceAll("{episode}", String(current.number)).replaceAll("{type}", kind);
+        sources.push({ id: 2000 + slot.id * 2 + (kind === "dub" ? 1 : 0), label: `${slot.label} (${kind === "sub" ? "Sub" : "Dub"})`, video_url: videoUrl });
+      }
+    }
   }
   const record = anime ?? { id: numericId, title: detail!.title.english ?? detail!.title.romaji, description: detail!.description?.replace(/<[^>]*>/g, "") ?? "", cover_url: detail!.coverImage.extraLarge, anilist_id: detail!.id, total_episodes: detail!.episodes };
   return { anime: record, episodes, index, sources };
@@ -103,7 +108,7 @@ export default async function WatchPage({ params }: Props) {
             <li key={e.number}>
               <Link href={href(e.number)} aria-current={e.number === current.number ? "page" : undefined} className={`flex items-center justify-between gap-2 rounded px-3 py-2 text-sm ${e.number === current.number ? "bg-brand" : "bg-card"}`}>
                 <span>{e.number}. {e.title ?? "Episode"}</span>
-                <span className="text-xs opacity-70">{e.video_url || sources.length ? "Video source" : "Video source may be unavailable"}</span>
+                <span className="text-xs opacity-70">{e.video_url || sources.length ? "Video source" : "No source configured"}</span>
               </Link>
             </li>
           ))}
