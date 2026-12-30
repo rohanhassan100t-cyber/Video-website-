@@ -7,7 +7,7 @@ type Subtitle = { label: string; lang: string; url: string };
 export type VideoSource = { id: number; label: string; video_url: string };
 type Props = { episodeId: number; url: string; sources?: VideoSource[]; subtitles: Subtitle[]; entry: Saved & { key: string } };
 
-const youtubeId = (url: string) => url.match(/(?:youtu\\.be\\/|youtube\\.com\\/(?:watch\\?v=|embed\\/|shorts\\/))([\\w-]{11})/)?.[1];
+const youtubeId = (url: string) => url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([\w-]{11})/)?.[1];
 
 export default function Player({ episodeId, url, sources = [], subtitles, entry }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
