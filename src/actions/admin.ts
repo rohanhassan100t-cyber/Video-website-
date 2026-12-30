@@ -116,6 +116,29 @@ export async function bulkEpisodes(form: FormData) {
   done(path, error ? error.message : `${rows.length} episodes saved`);
 }
 
+const videoSourceSchema = z.object({
+  episode_id: z.coerce.number().int().positive(),
+  label: z.string().trim().min(1).max(60),
+  video_url: link,
+  sort_order: z.coerce.number().int().min(0).default(0),
+});
+
+export async function saveVideoSource(form: FormData) {
+  const db = await requireAdmin();
+  const animeId = Number(form.get("anime_id"));
+  const parsed = videoSourceSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) done(`/admin/episodes?anime=${animeId}`, "Check source name and URL");
+  const { error } = await db.from("episode_video_sources").insert(parsed.data);
+  done(`/admin/episodes?anime=${animeId}`, error ? error.message : "Video source added");
+}
+
+export async function deleteVideoSource(form: FormData) {
+  const db = await requireAdmin();
+  const animeId = Number(form.get("anime_id"));
+  const { error } = await db.from("episode_video_sources").delete().eq("id", Number(form.get("source_id")));
+  done(`/admin/episodes?anime=${animeId}`, error ? error.message : "Video source deleted");
+}
+
 export async function toggleEpisode(form: FormData) {
   const db = await requireAdmin();
   const { error } = await db.from("episodes").update({ is_active: form.get("active") !== "true" }).eq("id", Number(form.get("id")));
