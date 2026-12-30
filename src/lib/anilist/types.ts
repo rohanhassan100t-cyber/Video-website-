@@ -1,5 +1,6 @@
 export type Media = {
   id: number;
+  idMal?: number | null;
   title: { english: string | null; romaji: string };
   coverImage: { extraLarge: string; large: string };
   bannerImage: string | null;
