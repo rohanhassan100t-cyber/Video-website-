@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDetail } from "@/lib/anilist/browse";
+import { getTmdbArtwork } from "@/lib/tmdb";
 import { requireAdmin } from "@/lib/auth";
 
 const link = z.url({ protocol: /^https?$/ });
@@ -52,14 +53,15 @@ export async function importAnime(form: FormData) {
   if (!Number.isInteger(id) || id < 1) done("/admin/anime", "Enter a valid AniList ID");
   const m = await getDetail(id).catch(() => null);
   if (!m) done("/admin/anime", "AniList import failed");
+  const tmdbArtwork = await getTmdbArtwork(m.title.english ?? m.title.romaji, m.seasonYear).catch(() => null);
   const { error } = await db.from("anime").upsert(
     {
       anilist_id: m.id,
       title: m.title.english ?? m.title.romaji,
       title_english: m.title.english,
       description: m.description?.replace(/<[^>]*>/g, "") ?? null,
-      cover_url: m.coverImage.extraLarge,
-      banner_url: m.bannerImage,
+      cover_url: m.coverImage.extraLarge || tmdbArtwork?.posterUrl || null,
+      banner_url: m.bannerImage || tmdbArtwork?.backdropUrl || null,
       genres: m.genres,
       year: m.seasonYear,
       format: m.format,
