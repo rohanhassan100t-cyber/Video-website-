@@ -32,7 +32,7 @@ const load = cache(async (id: string, episode: string) => {
   const personalModeEnabled = modeRow?.value?.enabled === true;
   let sources: VideoSource[] = [];
   if (personalModeEnabled || isAdmin === true) {
-    const result = await db
+    const result = await authClient
       .from("episode_video_sources")
       .select("id,label,video_url")
       .eq("episode_id", current.id)
