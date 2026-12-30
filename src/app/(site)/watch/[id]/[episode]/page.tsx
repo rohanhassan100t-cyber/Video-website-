@@ -55,7 +55,8 @@ const load = cache(async (id: string, episode: string) => {
     if (result.error && result.error.code !== "42P01") throw new Error("Video source database error");
     sources.push(...((result.data ?? []) as VideoSource[]));
   }
-  if (detail?.idMal && (canUsePublicSources || isAdmin === true)) {
+  // VidLink is a public provider; it must not depend on the private-source visibility toggle.
+  if (detail?.idMal) {
     sources.push(
       { id: -1001, label: "VidLink Anime (Sub)", video_url: `https://vidlink.pro/anime/${detail.idMal}/${current.number}/sub?fallback=true&autoplay=false` },
       { id: -1002, label: "VidLink Anime (Dub)", video_url: `https://vidlink.pro/anime/${detail.idMal}/${current.number}/dub?fallback=true&autoplay=false` },
