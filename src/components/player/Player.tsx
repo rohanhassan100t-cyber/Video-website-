@@ -14,28 +14,28 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
   const viewed = useRef(false);
   const lastSave = useRef(0);
   const allSources = useMemo(() => [
-    { id: 0, label: "Default source", video_url: url },
+    ...(url ? [{ id: 0, label: "Default source", video_url: url }] : []),
     ...sources.filter((source) => source.video_url && source.video_url !== url),
   ], [url, sources]);
-  const [selectedId, setSelectedId] = useState(0);
+  const [selectedId, setSelectedId] = useState(allSources[0]?.id ?? 0);
   const selected = allSources.find((source) => source.id === selectedId) ?? allSources[0];
-  const activeUrl = selected.video_url;
+  const activeUrl = selected?.video_url ?? "";
   const youtube = youtubeId(activeUrl);
   const vidlink = activeUrl.startsWith("https://vidlink.pro/");
 
   useEffect(() => {
-    if (!allSources.some((source) => source.id === selectedId)) setSelectedId(0);
+    if (!allSources.some((source) => source.id === selectedId)) setSelectedId(allSources[0]?.id ?? 0);
   }, [allSources, selectedId]);
 
   function countView() {
-    if (viewed.current) return;
+    if (viewed.current || episodeId < 1) return;
     viewed.current = true;
     fetch("/api/views", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ episodeId }) }).catch(() => {});
   }
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || youtube || !activeUrl.includes(".m3u8")) return;
+    if (!video || !activeUrl || youtube || !activeUrl.includes(".m3u8")) return;
     let destroy = () => {};
     let cancelled = false;
     import("hls.js").then(({ default: Hls }) => {
@@ -86,7 +86,11 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
           </select>
         </div>
       )}
-      {youtube || vidlink ? (
+      {!activeUrl ? (
+        <div className="flex aspect-video w-full items-center justify-center bg-black px-5 text-center">
+          <div><p className="font-semibold text-white">Video not available</p><p className="mt-2 text-sm text-neutral-400">This episode is listed, but no playable video source is currently available.</p></div>
+        </div>
+      ) : youtube || vidlink ? (
         <iframe key={activeUrl} src={vidlink ? activeUrl : `https://www.youtube-nocookie.com/embed/${youtube}`} title={entry.title} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen onLoad={countView} referrerPolicy="origin" className="aspect-video w-full bg-black" />
       ) : (
         <video
