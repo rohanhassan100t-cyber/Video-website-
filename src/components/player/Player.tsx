@@ -21,6 +21,7 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
   const selected = allSources.find((source) => source.id === selectedId) ?? allSources[0];
   const activeUrl = selected.video_url;
   const youtube = youtubeId(activeUrl);
+  const vidlink = activeUrl.startsWith("https://vidlink.pro/");
 
   useEffect(() => {
     if (!allSources.some((source) => source.id === selectedId)) setSelectedId(0);
@@ -85,8 +86,8 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
           </select>
         </div>
       )}
-      {youtube ? (
-        <iframe key={activeUrl} src={`https://www.youtube-nocookie.com/embed/${youtube}`} title={entry.title} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen onLoad={countView} className="aspect-video w-full bg-black" />
+      {youtube || vidlink ? (
+        <iframe key={activeUrl} src={vidlink ? activeUrl : `https://www.youtube-nocookie.com/embed/${youtube}`} title={entry.title} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen onLoad={countView} referrerPolicy="origin" className="aspect-video w-full bg-black" />
       ) : (
         <video
           key={activeUrl}
