@@ -34,7 +34,7 @@ export default async function AnimePage({ params }: Props) {
 
   const { data: local } = await createPublicClient().from("anime").select("id,episodes(id,number,title,thumbnail_url,is_active)").eq("anilist_id", m.id).maybeSingle();
   const savedEpisodes = (local?.episodes ?? []).filter((e) => e.is_active).sort((a, b) => a.number - b.number);
-  const totalEpisodes = Math.min(Math.max(Number(m.episodes) || 0, ...savedEpisodes.map((e) => e.number)), 500);
+  const totalEpisodes = Math.min(Math.max(Number(m.episodes) || 0, ...savedEpisodes.map((e) => e.number), 1), 500);
   const episodeList = savedEpisodes.length
     ? savedEpisodes
     : Array.from({ length: totalEpisodes }, (_, i) => ({ id: -(i + 1), number: i + 1, title: null as string | null, thumbnail_url: null as string | null }));
