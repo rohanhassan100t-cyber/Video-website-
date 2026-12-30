@@ -3,8 +3,8 @@ import { deleteAnime, importAnime, saveAnime } from "@/actions/admin";
 import DeleteButton from "@/components/admin/DeleteButton";
 import { requireAdmin } from "@/lib/auth";
 
-const input = "w-full rounded bg-neutral-800 px-3 py-2";
-const button = "rounded bg-brand px-4 py-2 font-semibold";
+const input = "w-full min-w-0 rounded-xl border border-white/10 bg-[#0b1120] px-4 py-3 text-sm text-slate-100 outline-none transition placeholder:text-slate-600 focus:border-red-500/60 focus:ring-2 focus:ring-red-500/10";
+const button = "rounded-xl bg-red-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-red-950/20 transition hover:bg-red-500 disabled:opacity-50";
 
 export default async function AdminAnimePage({ searchParams }: { searchParams: Promise<{ msg?: string; edit?: string; q?: string }> }) {
   const { msg, edit, q } = await searchParams;
@@ -20,14 +20,14 @@ export default async function AdminAnimePage({ searchParams }: { searchParams: P
   );
 
   return (
-    <main className="mx-auto max-w-3xl space-y-6 p-4">
-      {msg && <p role="status" className="rounded bg-card p-3">{msg}</p>}
-      <form action={importAnime} className="flex gap-2">
+    <main className="mx-auto max-w-6xl space-y-7 px-4 py-7 sm:px-7 sm:py-9">
+      {msg && <p role="status" className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm text-emerald-200">{msg}</p>}
+      <form action={importAnime} className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-[#101624] p-4 sm:flex-row">
         <input name="anilist_id" inputMode="numeric" required placeholder="AniList ID" aria-label="AniList ID" className={input} />
         <button className={button}>Import</button>
       </form>
-      <form key={item?.id ?? "new"} action={saveAnime} className="space-y-2 rounded-lg bg-card p-4">
-        <h2 className="font-bold">{item ? "Edit title" : "Add title"}</h2>
+      <form key={item?.id ?? "new"} action={saveAnime} className="space-y-2 rounded-2xl border border-white/10 bg-[#101624] p-5 sm:p-6">
+        <h2 className="text-lg font-bold tracking-tight text-white">{item ? "Edit title" : "Add title"}</h2>
         <input type="hidden" name="id" value={item?.id ?? ""} />
         {field("title", "Title")}
         <select name="media_type" aria-label="Type" defaultValue={item?.media_type ?? "anime"} className={input}>
@@ -43,7 +43,7 @@ export default async function AdminAnimePage({ searchParams }: { searchParams: P
         {field("year", "Year")}
         {field("total_episodes", "Total episodes")}
         <button className={button}>Save</button>
-        {item && <Link href="/admin/anime" className="ml-3 text-sm">Cancel</Link>}
+        {item && <Link href="/admin/anime" className="ml-3 text-sm font-semibold text-slate-400 hover:text-white">Cancel</Link>}
       </form>
       <form className="flex gap-2">
         <input name="q" defaultValue={q} placeholder="Search titles" aria-label="Search titles" className={input} />
@@ -51,10 +51,10 @@ export default async function AdminAnimePage({ searchParams }: { searchParams: P
       </form>
       <ul className="space-y-2">
         {list?.map((a) => (
-          <li key={a.id} className="flex items-center gap-2 rounded bg-card p-3">
-            <span className="flex-1 truncate">{a.title}</span>
-            <Link href={`/admin/episodes?anime=${a.id}`} className="text-sm text-brand">Episodes</Link>
-            <Link href={`/admin/anime?edit=${a.id}`} className="text-sm">Edit</Link>
+          <li key={a.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-[#111827] p-4">
+            <span className="min-w-0 flex-1 truncate font-semibold text-slate-100">{a.title}</span>
+            <Link href={`/admin/episodes?anime=${a.id}`} className="text-sm font-semibold text-rose-300 hover:text-white">Episodes</Link>
+            <Link href={`/admin/anime?edit=${a.id}`} className="text-sm font-semibold text-slate-300 hover:text-white">Edit</Link>
             <form action={deleteAnime}>
               <input type="hidden" name="id" value={a.id} />
               <DeleteButton />
