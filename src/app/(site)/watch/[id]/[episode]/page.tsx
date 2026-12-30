@@ -12,7 +12,7 @@ type Props = { params: Promise<{ id: string; episode: string }> };
 type EpisodeRow = { id: number; number: number; title: string | null; video_url: string; subtitles: unknown };
 
 const load = cache(async (id: string, episode: string) => {
-  if (!/^\\d{1,9}$/.test(id) || !/^\\d{1,5}$/.test(episode)) notFound();
+  if (!/^\d{1,9}$/.test(id) || !/^\d{1,5}$/.test(episode)) notFound();
   const db = createPublicClient();
   const numericId = Number(id);
   const [byLocalId, byAniListId] = await Promise.all([
