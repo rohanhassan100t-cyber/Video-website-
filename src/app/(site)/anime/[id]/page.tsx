@@ -11,7 +11,7 @@ import { createPublicClient } from "@/lib/supabase/public";
 type Props = { params: Promise<{ id: string }> };
 
 const load = cache(async (id: string) => {
-  if (!/^\d{1,9}$/.test(id)) notFound();
+  if (!/^\\d{1,9}$/.test(id)) notFound();
   try {
     return await getDetail(Number(id));
   } catch (error) {
@@ -33,7 +33,13 @@ export default async function AnimePage({ params }: Props) {
   const similar = m.recommendations.nodes.flatMap((n) => (n.mediaRecommendation && !n.mediaRecommendation.isAdult ? [n.mediaRecommendation] : []));
 
   const { data: local } = await createPublicClient().from("anime").select("id,episodes(id,number,title,thumbnail_url,is_active)").eq("anilist_id", m.id).maybeSingle();
-  const episodes = (local?.episodes ?? []).filter((e) => e.is_active).sort((a, b) => a.number - b.number);
+  const savedEpisodes = (local?.episodes ?? []).filter((e) => e.is_active).sort((a, b) => a.number - b.number);
+  const totalEpisodes = Math.min(Math.max(Number(m.episodes) || 0, ...savedEpisodes.map((e) => e.number)), 500);
+  const episodeList = savedEpisodes.length
+    ? savedEpisodes
+    : Array.from({ length: totalEpisodes }, (_, i) => ({ id: -(i + 1), number: i + 1, title: null as string | null, thumbnail_url: null as string | null }));
+  const watchId = local?.id ?? m.id;
+  const playHref = totalEpisodes > 0 ? `/watch/${watchId}/1` : null;
 
   return (
     <main className="space-y-6">
@@ -48,19 +54,19 @@ export default async function AnimePage({ params }: Props) {
           <p className="text-sm text-neutral-400">{facts.filter(Boolean).join(" • ")}</p>
           <p className="text-sm">{m.genres.join(", ")}</p>
           <div className="flex flex-wrap gap-2">
-            {episodes[0] && <Link href={`/watch/${local!.id}/${episodes[0].number}`} className="rounded bg-brand px-5 py-2 font-semibold">Play</Link>}
+            {playHref && <Link href={playHref} className="rounded bg-brand px-5 py-2 font-semibold">Play Episode 1</Link>}
             <ListButton item={{ href: `/anime/${m.id}`, title, cover: m.coverImage.large }} />
           </div>
           <p className="max-w-3xl text-sm text-neutral-300">{m.description?.replace(/<[^>]*>/g, "")}</p>
         </div>
       </div>
-      {episodes.length > 0 && (
+      {episodeList.length > 0 && (
         <section className="px-4 md:px-10">
-          <h2 className="mb-3 text-lg font-bold">Episodes</h2>
+          <h2 className="mb-3 text-lg font-bold">Episodes ({episodeList.length})</h2>
           <ul className="grid gap-2 md:grid-cols-3">
-            {episodes.map((e) => (
-              <li key={e.id}>
-                <Link href={`/watch/${local!.id}/${e.number}`} className="flex items-center gap-3 rounded bg-card p-2 text-sm">
+            {episodeList.map((e) => (
+              <li key={e.number}>
+                <Link href={`/watch/${watchId}/${e.number}`} className="flex items-center gap-3 rounded bg-card p-2 text-sm">
                   {e.thumbnail_url && <img src={e.thumbnail_url} alt="" loading="lazy" className="aspect-video w-24 rounded object-cover" />}
                   {e.number}. {e.title ?? "Episode"}
                 </Link>
