@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { bulkEpisodes, deleteEpisode, saveEpisode, toggleEpisode } from "@/actions/admin";
+import { bulkEpisodes, deleteEpisode, deleteVideoSource, saveEpisode, saveVideoSource, toggleEpisode } from "@/actions/admin";
 import DeleteButton from "@/components/admin/DeleteButton";
 import { requireAdmin } from "@/lib/auth";
 
@@ -16,6 +16,10 @@ export default async function AdminEpisodesPage({ searchParams }: { searchParams
     db.from("episodes").select("*").eq("anime_id", animeId).order("number"),
   ]);
   const item = episodes?.find((e) => e.id === Number(edit));
+  const episodeIds = (episodes ?? []).map((e) => e.id);
+  const { data: sources } = episodeIds.length
+    ? await db.from("episode_video_sources").select("id,episode_id,label,video_url,sort_order").in("episode_id", episodeIds).order("sort_order")
+    : { data: [] };
   const field = (name: string, label: string) => (
     <input name={name} placeholder={label} aria-label={label} defaultValue={item?.[name] ?? ""} className={input} />
   );
@@ -38,11 +42,11 @@ export default async function AdminEpisodesPage({ searchParams }: { searchParams
             <input type="hidden" name="anime_id" value={animeId} />
             {field("number", "Episode number")}
             {field("title", "Episode title")}
-            {field("video_url", "Video URL (m3u8, mp4 or YouTube)")}
+            {field("video_url", "Primary video URL (m3u8, mp4 or YouTube)")}
             {field("thumbnail_url", "Thumbnail URL")}
             {field("duration", "Duration (seconds)")}
             <textarea name="subtitles" aria-label="Subtitles" placeholder="Subtitles, one per line: Label | en | https://.../file.vtt" defaultValue={(item?.subtitles as Subtitle[] | undefined)?.map((s) => `${s.label} | ${s.lang} | ${s.url}`).join("\n") ?? ""} className={input} />
-            <button className={button}>Save</button>
+            <button className={button}>Save episode</button>
             {item && <Link href={`/admin/episodes?anime=${animeId}`} className="ml-3 text-sm">Cancel</Link>}
           </form>
           <form action={bulkEpisodes} className="space-y-2 rounded-lg bg-card p-4">
@@ -51,25 +55,55 @@ export default async function AdminEpisodesPage({ searchParams }: { searchParams
             <textarea name="lines" required rows={5} aria-label="Bulk episodes" placeholder="1 | First episode | https://example.com/ep1.m3u8" className={input} />
             <button className={button}>Save all</button>
           </form>
-          <ul className="space-y-2">
-            {episodes?.map((e) => (
-              <li key={e.id} className="flex flex-wrap items-center gap-2 rounded bg-card p-3">
-                <span className="flex-1">{e.number}. {e.title ?? "Episode"}</span>
-                <Link href={`/admin/episodes?anime=${animeId}&edit=${e.id}`} className="text-sm">Edit</Link>
-                <form action={toggleEpisode}>
-                  <input type="hidden" name="id" value={e.id} />
-                  <input type="hidden" name="anime_id" value={animeId} />
-                  <input type="hidden" name="active" value={String(e.is_active)} />
-                  <button className="rounded bg-neutral-800 px-3 py-1 text-sm">{e.is_active ? "Active" : "Hidden"}</button>
-                </form>
-                <form action={deleteEpisode}>
-                  <input type="hidden" name="id" value={e.id} />
-                  <input type="hidden" name="anime_id" value={animeId} />
-                  <DeleteButton />
-                </form>
-              </li>
-            ))}
-          </ul>
+          <section className="space-y-3">
+            <h2 className="font-bold">Episodes and alternate video sources</h2>
+            <p className="text-sm text-neutral-400">Add authorized MP4, M3U8 or embed URLs. Viewers can switch between active sources in the player.</p>
+            <ul className="space-y-3">
+              {episodes?.map((e) => {
+                const episodeSources = (sources ?? []).filter((source) => source.episode_id === e.id);
+                return (
+                  <li key={e.id} className="space-y-3 rounded bg-card p-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="flex-1 font-medium">{e.number}. {e.title ?? "Episode"}</span>
+                      <Link href={`/admin/episodes?anime=${animeId}&edit=${e.id}`} className="text-sm">Edit episode</Link>
+                      <form action={toggleEpisode}>
+                        <input type="hidden" name="id" value={e.id} />
+                        <input type="hidden" name="anime_id" value={animeId} />
+                        <input type="hidden" name="active" value={String(e.is_active)} />
+                        <button className="rounded bg-neutral-800 px-3 py-1 text-sm">{e.is_active ? "Active" : "Hidden"}</button>
+                      </form>
+                      <form action={deleteEpisode}>
+                        <input type="hidden" name="id" value={e.id} />
+                        <input type="hidden" name="anime_id" value={animeId} />
+                        <DeleteButton />
+                      </form>
+                    </div>
+                    {episodeSources.length > 0 && (
+                      <ul className="space-y-1 text-sm">
+                        {episodeSources.map((source) => (
+                          <li key={source.id} className="flex items-center gap-2">
+                            <span className="min-w-0 flex-1 truncate">{source.label}</span>
+                            <form action={deleteVideoSource}>
+                              <input type="hidden" name="source_id" value={source.id} />
+                              <input type="hidden" name="anime_id" value={animeId} />
+                              <button className="rounded bg-neutral-800 px-2 py-1">Remove</button>
+                            </form>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <form action={saveVideoSource} className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]">
+                      <input type="hidden" name="episode_id" value={e.id} />
+                      <input type="hidden" name="anime_id" value={animeId} />
+                      <input name="label" required maxLength={60} placeholder="Source name (e.g. Server 2)" aria-label="Source name" className={input} />
+                      <input name="video_url" type="url" required placeholder="Authorized MP4 / M3U8 / YouTube URL" aria-label="Video source URL" className={input} />
+                      <button className={button}>Add source</button>
+                    </form>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         </>
       )}
     </main>
