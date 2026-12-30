@@ -31,7 +31,7 @@ const load = cache(async (id: string, episode: string) => {
     : { data: [], error: null };
   if (episodeResult.error) throw new Error("Database error");
   const savedEpisodes = (episodeResult.data ?? []) as EpisodeRow[];
-  const total = Math.min(Math.max(Number(anime?.total_episodes) || Number(detail?.episodes) || 0, ...savedEpisodes.map((e) => e.number)), 500);
+  const total = Math.min(Math.max(Number(anime?.total_episodes) || Number(detail?.episodes) || 0, ...savedEpisodes.map((e) => e.number), 1), 500);
   const episodeCount = Math.max(total, 0);
   const episodes: EpisodeRow[] = Array.from({ length: episodeCount }, (_, i) => {
     const number = i + 1;
