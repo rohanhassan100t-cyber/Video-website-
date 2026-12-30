@@ -9,39 +9,33 @@ import { getDetail } from "@/lib/anilist/browse";
 import { createClient } from "@/lib/supabase/server";
 
 type Props = { params: Promise<{ id: string; episode: string }> };
-type EpisodeRow = {
-  id: number;
-  number: number;
-  title: string | null;
-  video_url: string;
-  subtitles: unknown;
-};
+type EpisodeRow = { id: number; number: number; title: string | null; video_url: string; subtitles: unknown };
 
 const load = cache(async (id: string, episode: string) => {
-  if (!/^\d{1,9}$/.test(id) || !/^\d{1,5}$/.test(episode)) notFound();
+  if (!/^\\d{1,9}$/.test(id) || !/^\\d{1,5}$/.test(episode)) notFound();
   const db = createPublicClient();
-  const [anime, episodeResult] = await Promise.all([
-    db.from("anime").select("id,title,description,cover_url,anilist_id,total_episodes").eq("id", Number(id)).maybeSingle(),
-    db.from("episodes").select("id,number,title,video_url,subtitles").eq("anime_id", Number(id)).eq("is_active", true).order("number"),
+  const numericId = Number(id);
+  const [byLocalId, byAniListId] = await Promise.all([
+    db.from("anime").select("id,title,description,cover_url,anilist_id,total_episodes").eq("id", numericId).maybeSingle(),
+    db.from("anime").select("id,title,description,cover_url,anilist_id,total_episodes").eq("anilist_id", numericId).maybeSingle(),
   ]);
-  if (anime.error || episodeResult.error) throw new Error("Database error");
-  if (!anime.data) notFound();
+  if (byLocalId.error || byAniListId.error) throw new Error("Database error");
+  const anime = byLocalId.data ?? byAniListId.data;
+  const anilistId = anime?.anilist_id ?? (!anime ? numericId : null);
+  const detail = anilistId ? await getDetail(Number(anilistId)).catch(() => null) : null;
+  if (!anime && !detail) notFound();
 
+  const localId = anime?.id ?? null;
+  const episodeResult = localId
+    ? await db.from("episodes").select("id,number,title,video_url,subtitles").eq("anime_id", localId).eq("is_active", true).order("number")
+    : { data: [], error: null };
+  if (episodeResult.error) throw new Error("Database error");
   const savedEpisodes = (episodeResult.data ?? []) as EpisodeRow[];
-  const total = Math.max(
-    Number(anime.data.total_episodes) || 0,
-    ...savedEpisodes.map((item) => item.number),
-  );
-  const episodeCount = Math.min(Math.max(total, 0), 500);
-  const episodes: EpisodeRow[] = Array.from({ length: episodeCount }, (_, index) => {
-    const number = index + 1;
-    return savedEpisodes.find((item) => item.number === number) ?? {
-      id: -number,
-      number,
-      title: null,
-      video_url: "",
-      subtitles: [],
-    };
+  const total = Math.min(Math.max(Number(anime?.total_episodes) || Number(detail?.episodes) || 0, ...savedEpisodes.map((e) => e.number)), 500);
+  const episodeCount = Math.max(total, 0);
+  const episodes: EpisodeRow[] = Array.from({ length: episodeCount }, (_, i) => {
+    const number = i + 1;
+    return savedEpisodes.find((e) => e.number === number) ?? { id: -number, number, title: null, video_url: "", subtitles: [] };
   });
   const index = episodes.findIndex((e) => e.number === Number(episode));
   if (index < 0) notFound();
@@ -52,35 +46,23 @@ const load = cache(async (id: string, episode: string) => {
     createClient(),
   ]);
   const { data: userData } = await authClient.auth.getUser();
-  const { data: isAdmin } = userData.user
-    ? await authClient.rpc("is_admin")
-    : { data: false };
-  const personalModeEnabled = modeRow?.value?.enabled === true;
-  let sources: VideoSource[] = [];
+  const { data: isAdmin } = userData.user ? await authClient.rpc("is_admin") : { data: false };
+  const canUsePublicSources = modeRow?.value?.enabled === true;
+  const sources: VideoSource[] = [];
 
-  if (current.id > 0 && (personalModeEnabled || isAdmin === true)) {
-    const result = await authClient
-      .from("episode_video_sources")
-      .select("id,label,video_url")
-      .eq("episode_id", current.id)
-      .eq("is_active", true)
-      .order("sort_order");
+  if (current.id > 0 && (canUsePublicSources || isAdmin === true)) {
+    const result = await authClient.from("episode_video_sources").select("id,label,video_url").eq("episode_id", current.id).eq("is_active", true).order("sort_order");
     if (result.error && result.error.code !== "42P01") throw new Error("Video source database error");
-    sources = (result.data ?? []) as VideoSource[];
-
-    if (anime.data.anilist_id) {
-      const detail = await getDetail(Number(anime.data.anilist_id)).catch(() => null);
-      if (detail?.idMal) {
-        const malId = detail.idMal;
-        const episodeNumber = current.number;
-        sources.push(
-          { id: -1001, label: "VidLink Anime (Sub)", video_url: `https://vidlink.pro/anime/${malId}/${episodeNumber}/sub?fallback=true&autoplay=false` },
-          { id: -1002, label: "VidLink Anime (Dub)", video_url: `https://vidlink.pro/anime/${malId}/${episodeNumber}/dub?fallback=true&autoplay=false` },
-        );
-      }
-    }
+    sources.push(...((result.data ?? []) as VideoSource[]));
   }
-  return { anime: anime.data, episodes, index, sources };
+  if (detail?.idMal && (canUsePublicSources || isAdmin === true)) {
+    sources.push(
+      { id: -1001, label: "VidLink Anime (Sub)", video_url: `https://vidlink.pro/anime/${detail.idMal}/${current.number}/sub?fallback=true&autoplay=false` },
+      { id: -1002, label: "VidLink Anime (Dub)", video_url: `https://vidlink.pro/anime/${detail.idMal}/${current.number}/dub?fallback=true&autoplay=false` },
+    );
+  }
+  const record = anime ?? { id: numericId, title: detail!.title.english ?? detail!.title.romaji, description: detail!.description?.replace(/<[^>]*>/g, "") ?? "", cover_url: detail!.coverImage.extraLarge, anilist_id: detail!.id, total_episodes: detail!.episodes };
+  return { anime: record, episodes, index, sources };
 });
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -95,20 +77,20 @@ export default async function WatchPage({ params }: Props) {
   const current = episodes[index];
   const previous = episodes[index - 1];
   const next = episodes[index + 1];
-  const href = (n: number) => `/watch/${anime.id}/${n}`;
+  const href = (n: number) => `/watch/${id}/${n}`;
   const note = `Episode ${current.number}`;
 
   return (
     <main className="grid gap-4 pt-16 lg:grid-cols-[1fr_20rem] lg:px-6">
       <div>
-        <Player key={current.id} episodeId={current.id} url={current.video_url} sources={sources} subtitles={Array.isArray(current.subtitles) ? current.subtitles as { label: string; lang: string; url: string }[] : []} entry={{ key: String(anime.id), href: href(current.number), title: anime.title, cover: anime.cover_url, note }} />
+        <Player key={current.id} episodeId={current.id} url={current.video_url} sources={sources} subtitles={Array.isArray(current.subtitles) ? current.subtitles as { label: string; lang: string; url: string }[] : []} entry={{ key: String(id), href: href(current.number), title: anime.title, cover: anime.cover_url, note }} />
         <div className="space-y-3 p-4">
           <h1 className="text-xl font-bold">{anime.title}</h1>
           <p className="text-sm text-neutral-400">{current.title ? `${note}: ${current.title}` : note}</p>
           <div className="flex flex-wrap gap-2">
             {previous && <Link href={href(previous.number)} className="rounded bg-card px-4 py-2">Previous</Link>}
             {next && <Link href={href(next.number)} className="rounded bg-brand px-4 py-2">Next</Link>}
-            <ListButton item={{ href: href(1), title: anime.title, cover: anime.cover_url }} />
+            <ListButton item={{ href: `/anime/${anime.anilist_id ?? id}`, title: anime.title, cover: anime.cover_url }} />
           </div>
           <p className="text-sm text-neutral-300">{anime.description}</p>
         </div>
@@ -120,7 +102,7 @@ export default async function WatchPage({ params }: Props) {
             <li key={e.number}>
               <Link href={href(e.number)} aria-current={e.number === current.number ? "page" : undefined} className={`flex items-center justify-between gap-2 rounded px-3 py-2 text-sm ${e.number === current.number ? "bg-brand" : "bg-card"}`}>
                 <span>{e.number}. {e.title ?? "Episode"}</span>
-                <span className="text-xs opacity-70">{e.video_url ? "Video source" : "Video not available"}</span>
+                <span className="text-xs opacity-70">{e.video_url || sources.length ? "Video source" : "Video source may be unavailable"}</span>
               </Link>
             </li>
           ))}
