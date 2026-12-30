@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { bulkEpisodes, deleteEpisode, deleteVideoSource, saveEpisode, saveVideoSource, toggleEpisode } from "@/actions/admin";
+import { bulkEpisodes, deleteEpisode, deleteVideoSource, saveEpisode, saveVideoSource, setPersonalVideoMode, toggleEpisode } from "@/actions/admin";
 import DeleteButton from "@/components/admin/DeleteButton";
 import { requireAdmin } from "@/lib/auth";
 
@@ -11,6 +11,8 @@ export default async function AdminEpisodesPage({ searchParams }: { searchParams
   const { msg, anime, edit } = await searchParams;
   const db = await requireAdmin();
   const animeId = Number(anime) || 0;
+  const { data: modeRow } = await db.from("site_settings").select("value").eq("key", "personal_video_mode").maybeSingle();
+  const personalModeEnabled = modeRow?.value?.enabled === true;
   const [{ data: titles }, { data: episodes }] = await Promise.all([
     db.from("anime").select("id,title").order("title").limit(500),
     db.from("episodes").select("*").eq("anime_id", animeId).order("number"),
@@ -27,6 +29,13 @@ export default async function AdminEpisodesPage({ searchParams }: { searchParams
   return (
     <main className="mx-auto max-w-3xl space-y-6 p-4">
       {msg && <p role="status" className="rounded bg-card p-3">{msg}</p>}
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-card p-4">
+        <div><h2 className="font-bold">Personal video visibility</h2><p className="text-sm text-neutral-400">When OFF, alternate/private video sources are visible only to your admin account.</p></div>
+        <form action={setPersonalVideoMode}>
+          <input type="hidden" name="enabled" value={String(!personalModeEnabled)} />
+          <button className={button}>{personalModeEnabled ? "ON — Public access (turn OFF)" : "OFF — Admin only (turn ON)"}</button>
+        </form>
+      </section>
       <form className="flex gap-2">
         <select name="anime" aria-label="Title" defaultValue={animeId || ""} required className={input}>
           <option value="">Select a title</option>
