@@ -5,6 +5,7 @@ import { cache } from "react";
 import ListButton from "@/components/library/ListButton";
 import Player, { type VideoSource } from "@/components/player/Player";
 import { createPublicClient } from "@/lib/supabase/public";
+import { getDetail } from "@/lib/anilist/browse";
 import { createClient } from "@/lib/supabase/server";
 
 type Props = { params: Promise<{ id: string; episode: string }> };
@@ -13,7 +14,7 @@ const load = cache(async (id: string, episode: string) => {
   if (!/^\d{1,9}$/.test(id) || !/^\d{1,5}$/.test(episode)) notFound();
   const db = createPublicClient();
   const [anime, episodes] = await Promise.all([
-    db.from("anime").select("id,title,description,cover_url").eq("id", Number(id)).maybeSingle(),
+    db.from("anime").select("id,title,description,cover_url,anilist_id").eq("id", Number(id)).maybeSingle(),
     db.from("episodes").select("id,number,title,video_url,subtitles").eq("anime_id", Number(id)).eq("is_active", true).order("number"),
   ]);
   if (anime.error || episodes.error) throw new Error("Database error");
@@ -39,6 +40,17 @@ const load = cache(async (id: string, episode: string) => {
       .order("sort_order");
     if (result.error && result.error.code !== "42P01") throw new Error("Video source database error");
     sources = (result.data ?? []) as VideoSource[];
+    if (anime.data.anilist_id) {
+      const detail = await getDetail(Number(anime.data.anilist_id)).catch(() => null);
+      if (detail?.idMal) {
+        const malId = detail.idMal;
+        const episodeNumber = current.number;
+        sources.push(
+          { id: -1001, label: "VidLink Anime (Sub)", video_url: `https://vidlink.pro/anime/${malId}/${episodeNumber}/sub?fallback=true&autoplay=false` },
+          { id: -1002, label: "VidLink Anime (Dub)", video_url: `https://vidlink.pro/anime/${malId}/${episodeNumber}/dub?fallback=true&autoplay=false` },
+        );
+      }
+    }
   }
   return { anime: anime.data, episodes: episodes.data, index, sources };
 });
