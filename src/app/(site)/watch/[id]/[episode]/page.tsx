@@ -5,6 +5,7 @@ import { cache } from "react";
 import ListButton from "@/components/library/ListButton";
 import Player, { type VideoSource } from "@/components/player/Player";
 import { createPublicClient } from "@/lib/supabase/public";
+import { createClient } from "@/lib/supabase/server";
 
 type Props = { params: Promise<{ id: string; episode: string }> };
 
@@ -19,14 +20,27 @@ const load = cache(async (id: string, episode: string) => {
   const index = episodes.data.findIndex((e) => e.number === Number(episode));
   if (!anime.data || index < 0) notFound();
   const current = episodes.data[index];
-  const { data: sources, error: sourceError } = await db
-    .from("episode_video_sources")
-    .select("id,label,video_url")
-    .eq("episode_id", current.id)
-    .eq("is_active", true)
-    .order("sort_order");
-  if (sourceError && sourceError.code !== "42P01") throw new Error("Video source database error");
-  return { anime: anime.data, episodes: episodes.data, index, sources: (sources ?? []) as VideoSource[] };
+  const [{ data: modeRow }, authClient] = await Promise.all([
+    db.from("site_settings").select("value").eq("key", "personal_video_mode").maybeSingle(),
+    createClient(),
+  ]);
+  const { data: userData } = await authClient.auth.getUser();
+  const { data: isAdmin } = userData.user
+    ? await authClient.rpc("is_admin")
+    : { data: false };
+  const personalModeEnabled = modeRow?.value?.enabled === true;
+  let sources: VideoSource[] = [];
+  if (personalModeEnabled || isAdmin === true) {
+    const result = await db
+      .from("episode_video_sources")
+      .select("id,label,video_url")
+      .eq("episode_id", current.id)
+      .eq("is_active", true)
+      .order("sort_order");
+    if (result.error && result.error.code !== "42P01") throw new Error("Video source database error");
+    sources = (result.data ?? []) as VideoSource[];
+  }
+  return { anime: anime.data, episodes: episodes.data, index, sources };
 });
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
