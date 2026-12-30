@@ -3,8 +3,8 @@ import { bulkEpisodes, deleteEpisode, deleteVideoSource, saveEpisode, saveVideoS
 import DeleteButton from "@/components/admin/DeleteButton";
 import { requireAdmin } from "@/lib/auth";
 
-const input = "w-full rounded bg-neutral-800 px-3 py-2";
-const button = "rounded bg-brand px-4 py-2 font-semibold";
+const input = "w-full min-w-0 rounded-xl border border-white/10 bg-[#0b1120] px-4 py-3 text-sm text-slate-100 outline-none transition placeholder:text-slate-600 focus:border-red-500/60 focus:ring-2 focus:ring-red-500/10";
+const button = "rounded-xl bg-red-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-red-950/20 transition hover:bg-red-500 disabled:opacity-50";
 type Subtitle = { label: string; lang: string; url: string };
 
 export default async function AdminEpisodesPage({ searchParams }: { searchParams: Promise<{ msg?: string; anime?: string; edit?: string }> }) {
@@ -27,16 +27,16 @@ export default async function AdminEpisodesPage({ searchParams }: { searchParams
   );
 
   return (
-    <main className="mx-auto max-w-3xl space-y-6 p-4">
-      {msg && <p role="status" className="rounded bg-card p-3">{msg}</p>}
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-card p-4">
-        <div><h2 className="font-bold">Personal video visibility</h2><p className="text-sm text-neutral-400">When OFF, alternate/private video sources are visible only to your admin account.</p></div>
+    <main className="mx-auto max-w-6xl space-y-7 px-4 py-7 sm:px-7 sm:py-9">
+      {msg && <p role="status" className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm text-emerald-200">{msg}</p>}
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#101624] p-5 sm:p-6">
+        <div><h2 className="text-lg font-bold tracking-tight text-white">Personal video visibility</h2><p className="text-sm leading-6 text-slate-400">When OFF, alternate/private video sources are visible only to your admin account.</p></div>
         <form action={setPersonalVideoMode}>
           <input type="hidden" name="enabled" value={String(!personalModeEnabled)} />
           <button className={button}>{personalModeEnabled ? "ON — Public access (turn OFF)" : "OFF — Admin only (turn ON)"}</button>
         </form>
       </section>
-      <form className="flex gap-2">
+      <form className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-[#101624] p-4 sm:flex-row">
         <select name="anime" aria-label="Title" defaultValue={animeId || ""} required className={input}>
           <option value="">Select a title</option>
           {titles?.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
@@ -45,7 +45,7 @@ export default async function AdminEpisodesPage({ searchParams }: { searchParams
       </form>
       {animeId > 0 && (
         <>
-          <form key={item?.id ?? "new"} action={saveEpisode} className="space-y-2 rounded-lg bg-card p-4">
+          <form key={item?.id ?? "new"} action={saveEpisode} className="space-y-4 rounded-2xl border border-white/10 bg-[#101624] p-5 sm:p-6">
             <h2 className="font-bold">{item ? "Edit episode" : "Add episode"}</h2>
             <input type="hidden" name="id" value={item?.id ?? ""} />
             <input type="hidden" name="anime_id" value={animeId} />
@@ -56,7 +56,7 @@ export default async function AdminEpisodesPage({ searchParams }: { searchParams
             {field("duration", "Duration (seconds)")}
             <textarea name="subtitles" aria-label="Subtitles" placeholder="Subtitles, one per line: Label | en | https://.../file.vtt" defaultValue={(item?.subtitles as Subtitle[] | undefined)?.map((s) => `${s.label} | ${s.lang} | ${s.url}`).join("\n") ?? ""} className={input} />
             <button className={button}>Save episode</button>
-            {item && <Link href={`/admin/episodes?anime=${animeId}`} className="ml-3 text-sm">Cancel</Link>}
+            {item && <Link href={`/admin/episodes?anime=${animeId}`} className="ml-3 text-sm font-semibold text-slate-400 hover:text-white">Cancel</Link>}
           </form>
           <form action={bulkEpisodes} className="space-y-2 rounded-lg bg-card p-4">
             <h2 className="font-bold">Bulk upload</h2>
@@ -71,15 +71,15 @@ export default async function AdminEpisodesPage({ searchParams }: { searchParams
               {episodes?.map((e) => {
                 const episodeSources = (sources ?? []).filter((source) => source.episode_id === e.id);
                 return (
-                  <li key={e.id} className="space-y-3 rounded bg-card p-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="flex-1 font-medium">{e.number}. {e.title ?? "Episode"}</span>
-                      <Link href={`/admin/episodes?anime=${animeId}&edit=${e.id}`} className="text-sm">Edit episode</Link>
+                  <li key={e.id} className="space-y-4 rounded-2xl border border-white/10 bg-[#111827] p-4 sm:p-5">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="min-w-0 flex-1 font-semibold text-slate-100">{e.number}. {e.title ?? "Episode"}</span>
+                      <Link href={`/admin/episodes?anime=${animeId}&edit=${e.id}`} className="text-sm font-semibold text-slate-300 hover:text-white">Edit episode</Link>
                       <form action={toggleEpisode}>
                         <input type="hidden" name="id" value={e.id} />
                         <input type="hidden" name="anime_id" value={animeId} />
                         <input type="hidden" name="active" value={String(e.is_active)} />
-                        <button className="rounded bg-neutral-800 px-3 py-1 text-sm">{e.is_active ? "Active" : "Hidden"}</button>
+                        <button className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-white/10">{e.is_active ? "Active" : "Hidden"}</button>
                       </form>
                       <form action={deleteEpisode}>
                         <input type="hidden" name="id" value={e.id} />
@@ -95,7 +95,7 @@ export default async function AdminEpisodesPage({ searchParams }: { searchParams
                             <form action={deleteVideoSource}>
                               <input type="hidden" name="source_id" value={source.id} />
                               <input type="hidden" name="anime_id" value={animeId} />
-                              <button className="rounded bg-neutral-800 px-2 py-1">Remove</button>
+                              <button className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-slate-300 hover:bg-red-500/10 hover:text-red-200">Remove</button>
                             </form>
                           </li>
                         ))}
