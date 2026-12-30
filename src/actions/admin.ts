@@ -150,3 +150,13 @@ export async function deleteEpisode(form: FormData) {
   const { error } = await db.from("episodes").delete().eq("id", Number(form.get("id")));
   done(`/admin/episodes?anime=${Number(form.get("anime_id"))}`, error ? error.message : "Deleted");
 }
+
+export async function setPersonalVideoMode(form: FormData) {
+  const db = await requireAdmin();
+  const enabled = form.get("enabled") === "true";
+  const { error } = await db.from("site_settings").upsert(
+    { key: "personal_video_mode", value: { enabled }, updated_at: new Date().toISOString() },
+    { onConflict: "key" },
+  );
+  done("/admin/episodes", error ? error.message : enabled ? "Personal video sources are public" : "Personal video sources are private");
+}
