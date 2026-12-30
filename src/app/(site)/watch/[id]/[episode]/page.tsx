@@ -3,13 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import ListButton from "@/components/library/ListButton";
-import Player from "@/components/player/Player";
+import Player, { type VideoSource } from "@/components/player/Player";
 import { createPublicClient } from "@/lib/supabase/public";
 
 type Props = { params: Promise<{ id: string; episode: string }> };
 
 const load = cache(async (id: string, episode: string) => {
-  if (!/^\d{1,9}$/.test(id) || !/^\d{1,5}$/.test(episode)) notFound();
+  if (!/^\\d{1,9}$/.test(id) || !/^\\d{1,5}$/.test(episode)) notFound();
   const db = createPublicClient();
   const [anime, episodes] = await Promise.all([
     db.from("anime").select("id,title,description,cover_url").eq("id", Number(id)).maybeSingle(),
@@ -18,7 +18,15 @@ const load = cache(async (id: string, episode: string) => {
   if (anime.error || episodes.error) throw new Error("Database error");
   const index = episodes.data.findIndex((e) => e.number === Number(episode));
   if (!anime.data || index < 0) notFound();
-  return { anime: anime.data, episodes: episodes.data, index };
+  const current = episodes.data[index];
+  const { data: sources, error: sourceError } = await db
+    .from("episode_video_sources")
+    .select("id,label,video_url")
+    .eq("episode_id", current.id)
+    .eq("is_active", true)
+    .order("sort_order");
+  if (sourceError && sourceError.code !== "42P01") throw new Error("Video source database error");
+  return { anime: anime.data, episodes: episodes.data, index, sources: (sources ?? []) as VideoSource[] };
 });
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -29,7 +37,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function WatchPage({ params }: Props) {
   const { id, episode } = await params;
-  const { anime, episodes, index } = await load(id, episode);
+  const { anime, episodes, index, sources } = await load(id, episode);
   const current = episodes[index];
   const previous = episodes[index - 1];
   const next = episodes[index + 1];
@@ -39,7 +47,7 @@ export default async function WatchPage({ params }: Props) {
   return (
     <main className="grid gap-4 pt-16 lg:grid-cols-[1fr_20rem] lg:px-6">
       <div>
-        <Player key={current.id} episodeId={current.id} url={current.video_url} subtitles={Array.isArray(current.subtitles) ? current.subtitles : []} entry={{ key: String(anime.id), href: href(current.number), title: anime.title, cover: anime.cover_url, note }} />
+        <Player key={current.id} episodeId={current.id} url={current.video_url} sources={sources} subtitles={Array.isArray(current.subtitles) ? current.subtitles : []} entry={{ key: String(anime.id), href: href(current.number), title: anime.title, cover: anime.cover_url, note }} />
         <div className="space-y-3 p-4">
           <h1 className="text-xl font-bold">{anime.title}</h1>
           <p className="text-sm text-neutral-400">{current.title ? `${note}: ${current.title}` : note}</p>
