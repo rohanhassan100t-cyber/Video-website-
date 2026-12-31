@@ -6,6 +6,7 @@ export type VideoApiProvider = {
   endpoint: string;
   videoPath: string;
   labelPath: string;
+  mode: "embed" | "file";
   enabled: boolean;
 };
 
@@ -23,7 +24,7 @@ function fill(template: string, values: Record<string, string>) {
 }
 
 export async function resolveVideoApiSources(providers: VideoApiProvider[], values: { anilistId: number; malId: number; episode: number }) {
-  const found: { id: number; label: string; video_url: string }[] = [];
+  const found: { id: number; label: string; video_url: string; kind: "embed" | "file" }[] = [];
   for (const provider of providers.filter((item) => item.enabled && item.endpoint && item.videoPath).slice(0, 5)) {
     for (const type of ["sub", "dub"]) {
       try {
@@ -40,7 +41,7 @@ export async function resolveVideoApiSources(providers: VideoApiProvider[], valu
           if (!/^https:\/\//i.test(url)) continue;
           const labelValue = provider.labelPath ? readPath(payload, provider.labelPath) : null;
           const label = typeof labelValue === "string" && labelValue.trim() ? labelValue.trim() : provider.name;
-          found.push({ id: 50000 + provider.id * 10 + (type === "dub" ? 1 : 0) + found.length, label: `${label} (${type.toUpperCase()})`, video_url: url });
+          found.push({ id: 50000 + provider.id * 10 + (type === "dub" ? 1 : 0) + found.length, label: `${label} (${type.toUpperCase()})`, video_url: url, kind: provider.mode ?? "embed" });
         }
       } catch {
         // A failed provider is skipped so the next enabled provider can be tried.
