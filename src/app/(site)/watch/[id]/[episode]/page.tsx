@@ -77,6 +77,15 @@ const load = cache(async (id: string, episode: string) => {
       }
     }
   }
+  if (detail?.idMal && !sources.some((source) => source.video_url.includes(`/anime/${detail.idMal}/${current.number}/`))) {
+    for (const kind of ["sub", "dub"]) {
+      sources.push({
+        id: kind === "sub" ? 2098 : 2099,
+        label: `VidLink default (${kind === "sub" ? "Sub" : "Dub"})`,
+        video_url: `https://vidlink.pro/anime/${detail.idMal}/${current.number}/${kind}?fallback=true&autoplay=false`,
+      });
+    }
+  }
   const apiProviders = (apiRow?.value?.providers ?? []) as VideoApiProvider[];
   if (detail) {
     const apiSources = await resolveVideoApiSources(apiProviders, { anilistId: detail.id, malId: detail.idMal ?? 0, episode: current.number });
