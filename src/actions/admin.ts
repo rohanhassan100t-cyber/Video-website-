@@ -338,14 +338,30 @@ export async function bulkSaveBlakiteSources(form: FormData) {
   if (!items.length) done(path, "No episode URLs found");
   const contentIds = [...new Set(items.map((item) => item.contentId))];
   if (contentIds.length !== 1) done(path, "Paste URLs for one Blakite content ID at a time");
-  const { data: episodes, error: episodeError } = await db.from("episodes").select("id,number").eq("anime_id", animeId);
+  let { data: episodes, error: episodeError } = await db.from("episodes").select("id,number").eq("anime_id", animeId);
   if (episodeError) done(path, episodeError.message);
   const episodeMap = new Map((episodes ?? []).map((episode) => [Number(episode.number), episode.id]));
-  const missing = items.find((item) => !episodeMap.has(item.providerEpisode));
-  if (missing) done(path, \`Episode \${missing.providerEpisode} is missing under Admin → Episodes. Create that episode first.\`);
+  const missingItems = items.filter((item) => !episodeMap.has(item.providerEpisode));
+  if (missingItems.length) {
+    const newEpisodes = missingItems.map((item) => ({
+      anime_id: animeId,
+      number: item.providerEpisode,
+      title: `Season ${item.season} Episode ${item.providerEpisode}`,
+      video_url: item.embed || item.stream!,
+      is_active: true,
+    }));
+    const created = await db.from("episodes").upsert(newEpisodes, { onConflict: "anime_id,number" });
+    if (created.error) done(path, `Could not create missing episodes: ${created.error.message}`);
+    const refreshed = await db.from("episodes").select("id,number").eq("anime_id", animeId);
+    if (refreshed.error) done(path, refreshed.error.message);
+    episodes = refreshed.data;
+    episodeMap.clear();
+    for (const episode of episodes ?? []) episodeMap.set(Number(episode.number), episode.id);
+  }
 
   for (const item of items) {
-    const episodeId = episodeMap.get(item.providerEpisode)!;
+    const episodeId = episodeMap.get(item.providerEpisode);
+    if (!episodeId) done(path, `Could not prepare episode ${item.providerEpisode}`);
     const row = {
       episode_id: episodeId,
       label: "Blakite",
