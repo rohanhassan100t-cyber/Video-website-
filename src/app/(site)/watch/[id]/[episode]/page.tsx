@@ -62,16 +62,49 @@ const load = cache(async (id: string, episode: string) => {
   const canUsePrivateSources = modeRow?.value?.enabled === true || isAdmin === true;
   const sources: VideoSource[] = [];
 
-  // Prefer the documented Kuroko AniList embed first. It accepts AniList IDs
-  // directly, avoiding a dependency on MAL-ID availability for every title.
+  // Kuroko documents AniList-ID embeds and two independent stream servers.
+  // Put both servers first so the player can fail over without relying on MAL IDs.
   if (detail?.id) {
     for (const kind of ["sub", "dub"] as const) {
+      const languageLabel = kind === "sub" ? "Sub" : "Dub";
       sources.push({
         id: kind === "sub" ? 1900 : 1901,
-        label: `Kuroko (${kind === "sub" ? "Sub" : "Dub"})`,
+        label: `Kuroko Server 1 (${languageLabel})`,
         video_url: `https://kuroko.cc/embed/ani/${detail.id}/${current.number}/${kind}?server=1`,
         kind: "embed",
       });
+      sources.push({
+        id: kind === "sub" ? 1902 : 1903,
+        label: `Kuroko Server 2 (${languageLabel})`,
+        video_url: `https://kuroko.cc/embed/ani/${detail.id}/${current.number}/${kind}?server=2`,
+        kind: "embed",
+      });
+    }
+
+    // Aniweeb exposes an episode-specific server directory. Only add servers
+    // that its live API confirms are available for this exact episode/track.
+    for (const kind of ["sub", "dub"] as const) {
+      try {
+        const response = await fetch(
+          `https://api.aniweeb.net/servers/ani/${detail.id}/${current.number}?track=${kind}`,
+          { cache: "no-store", signal: AbortSignal.timeout(6000), headers: { Accept: "application/json" } },
+        );
+        if (!response.ok) continue;
+        const payload = await response.json() as {
+          servers?: { server: number; name?: string; embed: string }[];
+        };
+        for (const server of payload.servers ?? []) {
+          if (!server.embed || !Number.isFinite(server.server)) continue;
+          sources.push({
+            id: 30000 + server.server * 10 + (kind === "dub" ? 1 : 0),
+            label: `Aniweeb ${server.name || `Server ${server.server}`} (${kind === "sub" ? "Sub" : "Dub"})`,
+            video_url: new URL(server.embed, "https://api.aniweeb.net").toString(),
+            kind: "embed",
+          });
+        }
+      } catch {
+        // Keep other documented sources available if this directory is down.
+      }
     }
   }
 
