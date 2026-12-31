@@ -97,28 +97,16 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
       )}
       {!activeUrl ? (
         <div className="flex aspect-video w-full items-center justify-center bg-black px-5 text-center">
-          <div><p className="font-semibold text-white">Video not available</p><p className="mt-2 text-sm text-neutral-400">This episode is listed, but no playable video source is currently available.</p></div>
+          <div><p className="font-semibold text-white">Video not available</p><p className="mt-2 text-sm text-neutral-400">This title is listed, but no playable video source is currently available.</p></div>
         </div>
       ) : isEmbed ? (
         <div className="relative aspect-video w-full overflow-hidden bg-black">
-          <iframe key={activeUrl} src={vidlink ? activeUrl : `https://www.youtube-nocookie.com/embed/${youtube}`} title={`${entry.title} video player`} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen loading="eager" onLoad={() => { setEmbedState("ready"); countView(); }} onError={() => setEmbedState("error")} referrerPolicy="strict-origin-when-cross-origin" className="absolute inset-0 h-full w-full border-0 bg-black" />
+          <iframe key={activeUrl} src={vidlink || selected?.kind === "embed" ? activeUrl : `https://www.youtube-nocookie.com/embed/${youtube}`} title={`${entry.title} video player`} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen loading="eager" onLoad={() => { setEmbedState("ready"); countView(); }} onError={() => setEmbedState("error")} referrerPolicy="strict-origin-when-cross-origin" className="absolute inset-0 h-full w-full border-0 bg-black" />
           {embedState !== "ready" && <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center p-3"><p className="rounded bg-black/80 px-3 py-2 text-center text-xs text-white">{embedState === "error" ? "Player could not load. Try opening the source separately." : embedState === "slow" ? "Player is taking longer than expected. If the screen stays black, open the source separately." : "Loading video player…"}</p></div>}
-          {vidlink && <a href={activeUrl} target="_blank" rel="noopener noreferrer" className="absolute right-2 top-2 rounded bg-black/75 px-3 py-2 text-xs font-medium text-white underline underline-offset-2">Open player separately</a>}
+          {(vidlink || selected?.kind === "embed") && <a href={activeUrl} target="_blank" rel="noopener noreferrer" className="absolute right-2 top-2 rounded bg-black/75 px-3 py-2 text-xs font-medium text-white underline underline-offset-2">Open player separately</a>}
         </div>
       ) : (
-        <video
-          key={activeUrl}
-          ref={videoRef}
-          src={activeUrl.includes(".m3u8") ? undefined : activeUrl}
-          controls
-          playsInline
-          crossOrigin={subtitles.length ? "anonymous" : undefined}
-          onLoadedMetadata={resume}
-          onPlay={countView}
-          onTimeUpdate={() => save()}
-          onPause={() => save(true)}
-          className="aspect-video w-full bg-black"
-        >
+        <video key={activeUrl} ref={videoRef} src={activeUrl.includes(".m3u8") ? undefined : activeUrl} controls playsInline crossOrigin={subtitles.length ? "anonymous" : undefined} onLoadedMetadata={resume} onPlay={countView} onTimeUpdate={() => save()} onPause={() => save(true)} className="aspect-video w-full bg-black">
           {subtitles.map((subtitle) => <track key={subtitle.url} kind="subtitles" src={subtitle.url} srcLang={subtitle.lang} label={subtitle.label} />)}
         </video>
       )}
