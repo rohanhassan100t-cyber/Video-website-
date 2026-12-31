@@ -26,7 +26,7 @@ const load = cache(async (id: string, episode: string) => {
   const numericId = Number(id);
   const [byLocalId, byAniListId] = await Promise.all([
     db.from("anime").select("id,title,description,cover_url,anilist_id,total_episodes,media_type,tmdb_id,season_number").eq("id", numericId).maybeSingle(),
-    db.from("anime").select("id,title,description,cover_url,anilist_id,total_episodes").eq("anilist_id", numericId).maybeSingle(),
+    db.from("anime").select("id,title,description,cover_url,anilist_id,total_episodes,media_type,tmdb_id,season_number").eq("anilist_id", numericId).maybeSingle(),
   ]);
   if (byLocalId.error || byAniListId.error) throw new Error("Database error");
   const anime = byLocalId.data ?? byAniListId.data;
