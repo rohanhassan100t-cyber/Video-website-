@@ -174,7 +174,7 @@ export async function saveGlobalVideoSources(form: FormData) {
     const enabled = form.get(`source_${n}_enabled`) === "on";
     return { id: n, label, url, enabled };
   });
-  const invalid = slots.find((slot) => slot.url && !link.safeParse(slot.url.replaceAll("{malId}", "1").replaceAll("{episode}", "1").replaceAll("{type}", "sub")).success);
+  const invalid = slots.find((slot) => slot.url && !link.safeParse(slot.url.replaceAll("{malId}", "1").replaceAll("{episode}", "1").replaceAll("{type}", "sub").replaceAll("{anilistId}", "1")).success);
   if (invalid) done("/admin/sources", `Source ${invalid.id}: enter a valid HTTPS or HTTP URL`);
   const { error } = await db.from("site_settings").upsert(
     { key: "global_video_sources", value: { slots }, updated_at: new Date().toISOString() },
@@ -200,7 +200,7 @@ export async function saveVideoApiProviders(form: FormData) {
   });
   const invalid = providers.find((provider) => provider.endpoint && (() => {
     try {
-      const sample = provider.endpoint.replaceAll("{anilistId}", "1").replaceAll("{malId}", "1").replaceAll("{episode}", "1").replaceAll("{type}", "sub");
+      const sample = provider.endpoint.replaceAll("{anilistId}", "1").replaceAll("{malId}", "1").replaceAll("{episode}", "1").replaceAll("{type}", "sub").replaceAll("{anilistId}", "1");
       return new URL(sample).protocol !== "https:";
     } catch { return true; }
   })());
