@@ -7,6 +7,7 @@ const nav = [
   { href: "/admin", label: "Dashboard", detail: "Overview" },
   { href: "/admin/anime", label: "Anime Library", detail: "Manage anime" },
   { href: "/admin/episodes", label: "Episodes", detail: "Episodes & individual sources" },
+  { href: "/admin/blakite", label: "Blakite Links", detail: "Embed, stream & download URLs" },
   { href: "/admin/sources", label: "Five Sources", detail: "Global video players" },
   { href: "/admin/api-providers", label: "API Providers", detail: "Connect anime video APIs" },
 ];
