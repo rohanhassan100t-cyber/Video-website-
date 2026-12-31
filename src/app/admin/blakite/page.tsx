@@ -81,7 +81,7 @@ export default async function BlakiteAdminPage({ searchParams }: { searchParams:
             <p className="mb-3 mt-2 text-xs leading-5 text-slate-400">Paste all Blakite URLs below, one URL per line. The panel groups Embed, Stream and Download URLs by content ID, season and episode automatically.</p>
             <form action={bulkSaveBlakiteSources} className="space-y-2">
               <input type="hidden" name="anime_id" value={animeId} />
-              <input name="content_id" required defaultValue={(saved ?? []).find((s) => s.content_id)?.content_id ?? ""} placeholder="Optional Content ID (only needed for old pipe format)" className={input} />
+              <input name="content_id" defaultValue={(saved ?? []).find((s) => s.content_id)?.content_id ?? ""} placeholder="Optional Content ID (only needed for old pipe format)" className={input} />
               <textarea name="lines" required rows={5} className={input} placeholder={"1 | 1 | 1 | https://blakiteapi.xyz/embed/0223564/1-1 | https://blakiteapi.xyz/stream/0223564/1-1 | https://blakiteapi.xyz/download/0223564/1-1\n2 | 1 | 2 | https://blakiteapi.xyz/embed/0223564/1-2 | https://blakiteapi.xyz/stream/0223564/1-2 | https://blakiteapi.xyz/download/0223564/1-2"} />
               <button className={button}>Auto Detect & Save Episodes</button>
             </form>
