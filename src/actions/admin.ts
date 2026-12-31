@@ -333,3 +333,51 @@ export async function setBlakiteFanDub(form: FormData) {
   const { error } = await db.from("anime").update({ fan_dub: enabled }).eq("id", animeId);
   done(`/admin/blakite?anime=${animeId}`, error ? error.message : enabled ? "Fan Dub enabled for this title" : "Fan Dub disabled for this title");
 }
+
+
+export async function addBlakiteFromSingleUrl(form: FormData) {
+  const db = await requireAdmin();
+  const animeId = Number(form.get("anime_id"));
+  const episodeId = Number(form.get("episode_id"));
+  const sourceUrl = String(form.get("source_url") ?? "").trim();
+  const path = `/admin/blakite?anime=${animeId}`;
+  if (!Number.isInteger(animeId) || animeId < 1 || !Number.isInteger(episodeId) || episodeId < 1) {
+    done(path, "Select a title and an episode first");
+  }
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(sourceUrl);
+  } catch {
+    done(path, "Paste one valid Blakite episode URL");
+  }
+  if (parsedUrl.hostname !== "blakiteapi.xyz" && !parsedUrl.hostname.endsWith(".blakiteapi.xyz")) {
+    done(path, "Use a Blakite Embed, Stream or Download URL");
+  }
+  const match = parsedUrl.pathname.match(/^\/(embed|stream|download)\/([^/]+)\/(\d+)-(\d+)\/?$/i);
+  if (!match) done(path, "URL format not recognized. Example: https://blakiteapi.xyz/embed/0223564/2-1");
+  const [, , contentId, seasonText, providerEpisodeText] = match;
+  const seasonNumber = Number(seasonText);
+  const providerEpisodeNumber = Number(providerEpisodeText);
+  const { data: episode } = await db.from("episodes").select("id").eq("id", episodeId).eq("anime_id", animeId).maybeSingle();
+  if (!episode) done(path, "Selected episode does not belong to this title");
+  const base = `https://blakiteapi.xyz`;
+  const suffix = `/${contentId}/${seasonNumber}-${providerEpisodeNumber}`;
+  const row = {
+    episode_id: episodeId,
+    label: "Blakite",
+    content_id: contentId,
+    season_number: seasonNumber,
+    episode_number: providerEpisodeNumber,
+    embed_url: `${base}/embed${suffix}`,
+    stream_url: `${base}/stream${suffix}`,
+    download_url: `${base}/download${suffix}`,
+    video_url: `${base}/embed${suffix}`,
+    sort_order: 0,
+    is_active: true,
+  };
+  const existing = await db.from("episode_video_sources").select("id").eq("episode_id", episodeId).eq("label", "Blakite").maybeSingle();
+  const result = existing.data?.id
+    ? await db.from("episode_video_sources").update(row).eq("id", existing.data.id)
+    : await db.from("episode_video_sources").insert(row);
+  done(path, result.error ? result.error.message : "Episode saved. Embed, Stream and Download links were generated automatically.");
+}
