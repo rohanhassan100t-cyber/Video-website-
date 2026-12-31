@@ -22,6 +22,8 @@ const animeSchema = z.object({
   genres: z.string().transform((v) => v.split(",").map((g) => g.trim()).filter(Boolean)),
   year: optionalInt,
   total_episodes: optionalInt,
+  tmdb_id: optionalInt,
+  season_number: z.union([z.literal("").transform(() => 1), z.coerce.number().int().min(1).max(100)]),
 });
 
 const episodeSchema = z.object({
