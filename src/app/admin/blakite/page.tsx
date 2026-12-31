@@ -1,88 +1,116 @@
+import Link from "next/link";
 import { saveBlakiteSource, deleteBlakiteSource, bulkSaveBlakiteSources, setBlakiteFanDub } from "@/actions/admin";
 import { requireAdmin } from "@/lib/auth";
 
-const input = "w-full min-w-0 rounded-xl border border-white/10 bg-[#0b1120] px-4 py-3 text-sm text-slate-100 outline-none transition placeholder:text-slate-600 focus:border-red-500/60 focus:ring-2 focus:ring-red-500/10";
-const button = "rounded-xl bg-red-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-red-950/20 transition hover:bg-red-500 disabled:opacity-50";
+const input = "w-full min-w-0 rounded-xl border border-white/10 bg-[#0b1120] px-3 py-2.5 text-sm text-slate-100 outline-none transition placeholder:text-slate-600 focus:border-red-500/60 focus:ring-2 focus:ring-red-500/10";
+const button = "rounded-lg bg-red-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-red-500 disabled:opacity-50";
+const smallButton = "rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-slate-300 transition hover:bg-white/5 hover:text-white";
 
-export default async function BlakiteAdminPage({ searchParams }: { searchParams: Promise<{ anime?: string; msg?: string }> }) {
-  const { anime, msg } = await searchParams;
+export default async function BlakiteAdminPage({ searchParams }: { searchParams: Promise<{ anime?: string; msg?: string; edit?: string }> }) {
+  const { anime, msg, edit } = await searchParams;
   const db = await requireAdmin();
   const animeId = Number(anime) || 0;
-  const [{ data: titles }, { data: episodes }, { data: selectedTitle }] = await Promise.all([
+  const editEpisodeId = Number(edit) || 0;
+  const [{ data: allTitles }, { data: episodes }, { data: selectedTitle }] = await Promise.all([
     db.from("anime").select("id,title").order("title").limit(500),
     db.from("episodes").select("id,number,title").eq("anime_id", animeId).order("number"),
     db.from("anime").select("fan_dub").eq("id", animeId).maybeSingle(),
   ]);
-  const ids = (episodes ?? []).map((e) => e.id);
-  const { data: saved } = ids.length
-    ? await db.from("episode_video_sources").select("id,episode_id,content_id,season_number,episode_number,embed_url,stream_url,download_url").eq("label", "Blakite").in("episode_id", ids)
+  // Exclude obvious demo/test records from the real title selector.
+  const titles = (allTitles ?? []).filter((t) => !/\(\s*demo\s*\)|\bdemo\b/i.test(t.title));
+  const episodeIds = (episodes ?? []).map((e) => e.id);
+  const { data: saved } = episodeIds.length
+    ? await db.from("episode_video_sources").select("id,episode_id,content_id,season_number,episode_number,embed_url,stream_url,download_url").eq("label", "Blakite").in("episode_id", episodeIds).order("episode_number")
     : { data: [] };
+  const editedEpisode = (episodes ?? []).find((e) => e.id === editEpisodeId);
+  const editedLink = (saved ?? []).find((s) => s.episode_id === editEpisodeId);
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-4 py-7 sm:px-7 sm:py-9">
-      <div>
-        <h1 className="text-2xl font-black text-white">Blakite Episode Links</h1>
-        <p className="mt-2 text-sm leading-6 text-slate-400">Add each title's Content ID and save Embed, Stream and Download URLs separately for every episode. Only add links you are authorized to use.</p>
-      </div>
-      {msg && <p role="status" className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm text-emerald-200">{msg}</p>}
-      <form className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-[#101624] p-4 sm:flex-row">
+    <main className="mx-auto max-w-4xl space-y-4 px-4 py-5 sm:px-7 sm:py-7">
+      <header>
+        <h1 className="text-xl font-black text-white">Blakite Episode Links</h1>
+        <p className="mt-1 text-xs leading-5 text-slate-400">Add authorized Embed, Stream and Download links. Saved episodes stay in a compact list below.</p>
+      </header>
+      {msg && <p role="status" className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-3 text-xs text-emerald-200">{msg}</p>}
+
+      <form className="flex flex-col gap-2 rounded-xl border border-white/10 bg-[#101624] p-3 sm:flex-row">
         <select name="anime" aria-label="Select anime" defaultValue={animeId || ""} required className={input}>
           <option value="">Select anime / title</option>
-          {titles?.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+          {titles.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
         </select>
-        <button className={button}>Load Episodes</button>
+        <button className={button}>Load Title</button>
       </form>
+
       {animeId > 0 && (
         <>
-          <section className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-[#101624] p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div><h2 className="font-bold text-white">Fan Dub Category</h2><p className="mt-1 text-xs text-slate-400">Turn this title on to show it in the Fan Dub section of the website.</p></div>
-            <form action={setBlakiteFanDub} className="flex items-center gap-3">
+          <section className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#101624] p-3">
+            <div className="min-w-0">
+              <h2 className="text-sm font-bold text-white">Fan Dub Category</h2>
+              <p className="mt-1 text-xs text-slate-400">Show this title in Fan Dub.</p>
+            </div>
+            <form action={setBlakiteFanDub}>
               <input type="hidden" name="anime_id" value={animeId} />
               <input type="hidden" name="fan_dub" value={String(selectedTitle?.fan_dub !== true)} />
-              <button className={button}>{selectedTitle?.fan_dub ? "Fan Dub ON — Turn OFF" : "Fan Dub OFF — Turn ON"}</button>
+              <button className={button}>{selectedTitle?.fan_dub ? "Turn OFF" : "Turn ON"}</button>
             </form>
           </section>
-          <section className="space-y-3 rounded-2xl border border-white/10 bg-[#101624] p-4 sm:p-5">
-            <div><h2 className="font-bold text-white">Bulk Add Episode Links</h2><p className="mt-1 text-xs leading-5 text-slate-400">Paste one episode per line. Format: Episode | Season | Provider Episode | Embed URL | Stream URL | Download URL. Season defaults to 1 and Provider Episode defaults to Episode.</p></div>
-            <form action={bulkSaveBlakiteSources} className="space-y-3">
+
+          <details className="rounded-xl border border-white/10 bg-[#101624] p-3" open={saved?.length === 0}>
+            <summary className="cursor-pointer list-none text-sm font-bold text-white">＋ Add episode links</summary>
+            <p className="mb-3 mt-2 text-xs leading-5 text-slate-400">One episode per line: Episode | Season | Provider Episode | Embed URL | Stream URL | Download URL. Season defaults to 1; provider episode defaults to Episode.</p>
+            <form action={bulkSaveBlakiteSources} className="space-y-2">
               <input type="hidden" name="anime_id" value={animeId} />
-              <label className="block space-y-1 text-xs text-slate-400">Blakite Content ID<input name="content_id" required defaultValue={(saved ?? []).find((s) => s.content_id)?.content_id ?? ""} placeholder="0223564" className={input} /></label>
-              <textarea name="lines" required rows={7} className={input} placeholder={"1 | 1 | 1 | https://blakiteapi.xyz/embed/0223564/1-1 | https://blakiteapi.xyz/stream/0223564/1-1 | https://blakiteapi.xyz/download/0223564/1-1\n2 | 1 | 2 | https://blakiteapi.xyz/embed/0223564/1-2 | https://blakiteapi.xyz/stream/0223564/1-2 | https://blakiteapi.xyz/download/0223564/1-2"} />
-              <button className={button}>Save All Episode Links</button>
+              <input name="content_id" required defaultValue={(saved ?? []).find((s) => s.content_id)?.content_id ?? ""} placeholder="Blakite Content ID (e.g. 0223564)" className={input} />
+              <textarea name="lines" required rows={5} className={input} placeholder={"1 | 1 | 1 | https://blakiteapi.xyz/embed/0223564/1-1 | https://blakiteapi.xyz/stream/0223564/1-1 | https://blakiteapi.xyz/download/0223564/1-1\n2 | 1 | 2 | https://blakiteapi.xyz/embed/0223564/1-2 | https://blakiteapi.xyz/stream/0223564/1-2 | https://blakiteapi.xyz/download/0223564/1-2"} />
+              <button className={button}>Save Episode Links</button>
             </form>
-          </section>
-          <section className="space-y-4">
-          {(episodes ?? []).length === 0 && <p className="rounded-xl border border-white/10 bg-[#101624] p-5 text-sm text-slate-400">No saved episodes for this title yet. Add episodes from the Episodes page first.</p>}
-          {(episodes ?? []).map((episode) => {
-            const link = (saved ?? []).find((s) => s.episode_id === episode.id);
-            return (
-              <article key={episode.id} className="space-y-3 rounded-2xl border border-white/10 bg-[#101624] p-4 sm:p-5">
-                <h2 className="font-bold text-white">Episode {episode.number}{episode.title ? ` — ${episode.title}` : ""}</h2>
-                <form action={saveBlakiteSource} className="grid gap-3 sm:grid-cols-2">
-                  <input type="hidden" name="anime_id" value={animeId} />
-                  <input type="hidden" name="episode_id" value={episode.id} />
-                  <label className="space-y-1 text-xs text-slate-400">Blakite Content ID<input name="content_id" required defaultValue={link?.content_id ?? ""} placeholder="e.g. 0223564" className={input} /></label>
-                  <label className="space-y-1 text-xs text-slate-400">Season number<input name="season_number" type="number" min="1" required defaultValue={link?.season_number ?? 1} className={input} /></label>
-                  <label className="space-y-1 text-xs text-slate-400">Episode number on provider<input name="episode_number" type="number" min="1" required defaultValue={link?.episode_number ?? episode.number} className={input} /></label>
-                  <div />
-                  <label className="space-y-1 text-xs text-slate-400 sm:col-span-2">Embed URL<input name="embed_url" type="url" defaultValue={link?.embed_url ?? ""} placeholder="https://blakiteapi.xyz/embed/CONTENT_ID/SEASON-EPISODE" className={input} /></label>
-                  <label className="space-y-1 text-xs text-slate-400 sm:col-span-2">Stream URL<input name="stream_url" type="url" defaultValue={link?.stream_url ?? ""} placeholder="https://blakiteapi.xyz/stream/CONTENT_ID/SEASON-EPISODE" className={input} /></label>
-                  <label className="space-y-1 text-xs text-slate-400 sm:col-span-2">Download URL<input name="download_url" type="url" defaultValue={link?.download_url ?? ""} placeholder="https://blakiteapi.xyz/download/CONTENT_ID/SEASON-EPISODE" className={input} /></label>
-                  <div className="flex flex-wrap gap-2 sm:col-span-2">
-                    <button className={button}>Save Episode Links</button>
+          </details>
+
+          {editedEpisode && (
+            <section className="space-y-3 rounded-xl border border-red-500/20 bg-[#101624] p-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold text-white">Edit Episode {editedEpisode.number}</h2>
+                <Link href={`/admin/blakite?anime=${animeId}`} className="text-xs text-slate-400 hover:text-white">Cancel</Link>
+              </div>
+              <form action={saveBlakiteSource} className="grid gap-2 sm:grid-cols-2">
+                <input type="hidden" name="anime_id" value={animeId} />
+                <input type="hidden" name="episode_id" value={editedEpisode.id} />
+                <input name="content_id" required defaultValue={editedLink?.content_id ?? ""} placeholder="Content ID" className={input} />
+                <input name="season_number" type="number" min="1" required defaultValue={editedLink?.season_number ?? 1} placeholder="Season" className={input} />
+                <input name="episode_number" type="number" min="1" required defaultValue={editedLink?.episode_number ?? editedEpisode.number} placeholder="Provider episode" className={input} />
+                <div />
+                <input name="embed_url" type="url" defaultValue={editedLink?.embed_url ?? ""} placeholder="Embed URL" className={`${input} sm:col-span-2`} />
+                <input name="stream_url" type="url" defaultValue={editedLink?.stream_url ?? ""} placeholder="Stream URL" className={`${input} sm:col-span-2`} />
+                <input name="download_url" type="url" defaultValue={editedLink?.download_url ?? ""} placeholder="Download URL" className={`${input} sm:col-span-2`} />
+                <button className={`${button} sm:col-span-2`}>Update Links</button>
+              </form>
+            </section>
+          )}
+
+          <section className="space-y-2">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold text-white">Added Episodes</h2>
+              <span className="text-xs text-slate-500">{saved?.length ?? 0} saved</span>
+            </div>
+            {(saved ?? []).length === 0 ? (
+              <p className="rounded-xl border border-white/10 bg-[#101624] p-4 text-xs text-slate-400">No links added yet. Open “Add episode links” to add episodes.</p>
+            ) : (saved ?? []).map((link) => {
+              const episode = (episodes ?? []).find((e) => e.id === link.episode_id);
+              return (
+                <article key={link.id} className="flex items-center gap-2 rounded-lg border border-white/10 bg-[#101624] px-3 py-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-semibold text-slate-100">Episode {episode?.number ?? link.episode_number}{episode?.title ? ` — ${episode.title}` : ""}</p>
+                    <p className="mt-0.5 truncate text-[10px] text-slate-500">Content ID: {link.content_id} · Season {link.season_number ?? 1}</p>
                   </div>
-                </form>
-                {link && (
+                  <Link href={`/admin/blakite?anime=${animeId}&edit=${link.episode_id}`} className={smallButton}>Edit</Link>
                   <form action={deleteBlakiteSource}>
                     <input type="hidden" name="anime_id" value={animeId} />
-                    <input type="hidden" name="episode_id" value={episode.id} />
-                    <button className="rounded-xl border border-red-500/30 px-4 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/10">Remove Blakite Links</button>
+                    <input type="hidden" name="episode_id" value={link.episode_id} />
+                    <button className="rounded-lg border border-red-500/20 px-3 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/10">Delete</button>
                   </form>
-                )}
-                {!link && <p className="text-xs text-slate-500">No Blakite URLs saved for this episode.</p>}
-              </article>
-            );
-          })}
+                </article>
+              );
+            })}
           </section>
         </>
       )}
