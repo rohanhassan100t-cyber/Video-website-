@@ -13,10 +13,10 @@ type Props = { params: Promise<{ id: string; episode: string }> };
 type EpisodeRow = { id: number; number: number; title: string | null; video_url: string; subtitles: unknown };
 type GlobalSlot = { id: number; label: string; url: string; enabled: boolean };
 const defaultGlobalSlots: GlobalSlot[] = [
-  { id: 1, label: "VidLink", url: "https://vidlink.pro/anime/{malId}/{episode}/{type}?fallback=true&autoplay=false", enabled: true },
-  { id: 2, label: "Vidora", url: "https://vidora.ac/anime/{malId}/{episode}/{type}?fallback=true", enabled: true },
-  { id: 3, label: "Kuroko Server 1", url: "https://kuroko.cc/embed/ani/{anilistId}/{episode}/{type}?server=1", enabled: true },
-  { id: 4, label: "Kuroko Server 2", url: "https://kuroko.cc/embed/ani/{anilistId}/{episode}/{type}?server=2", enabled: true },
+  { id: 1, label: "Server 1", url: "https://vidlink.pro/anime/{malId}/{episode}/{type}?fallback=true&autoplay=false", enabled: true },
+  { id: 2, label: "Server 2", url: "https://vidora.ac/anime/{malId}/{episode}/{type}?fallback=true", enabled: true },
+  { id: 3, label: "Server 3", url: "https://kuroko.cc/embed/ani/{anilistId}/{episode}/{type}?server=1", enabled: true },
+  { id: 4, label: "Server 4", url: "https://kuroko.cc/embed/ani/{anilistId}/{episode}/{type}?server=2", enabled: true },
   { id: 5, label: "Custom source", url: "", enabled: false },
 ];
 
@@ -66,8 +66,8 @@ const load = cache(async (id: string, episode: string) => {
     sources.push({ id: 110, label: "VidFast Movies", video_url: `https://vidfast.vc/movie/${anime.tmdb_id}`, kind: "embed" });
   } else if (anime?.tmdb_id && anime.media_type === "series") {
     const season = Math.max(1, Number(anime.season_number) || 1);
-    sources.push({ id: 101, label: `VidLink TV Series (Season ${season})`, video_url: `https://vidlink.pro/tv/${anime.tmdb_id}/${season}/${current.number}`, kind: "embed" });
-    sources.push({ id: 111, label: `VidFast TV Series (Season ${season})`, video_url: `https://vidfast.vc/tv/${anime.tmdb_id}/${season}/${current.number}`, kind: "embed" });
+    sources.push({ id: 101, label: "Server 1", video_url: `https://vidlink.pro/tv/${anime.tmdb_id}/${season}/${current.number}`, kind: "embed" });
+    sources.push({ id: 111, label: "Server 2", video_url: `https://vidfast.vc/tv/${anime.tmdb_id}/${season}/${current.number}`, kind: "embed" });
   }
 
   if (current.id > 0 && canUsePrivateSources) {
@@ -144,7 +144,7 @@ export default async function WatchPage({ params }: Props) {
             <li key={e.number}>
               <Link href={href(e.number)} aria-current={e.number === current.number ? "page" : undefined} className={`flex items-center justify-between gap-2 rounded px-3 py-2 text-sm ${e.number === current.number ? "bg-brand" : "bg-card"}`}>
                 <span>{e.number}. {e.title ?? "Episode"}</span>
-                <span className="text-xs opacity-70">{e.video_url || sources.length ? "Video source" : "No source configured"}</span>
+                <span className="text-xs opacity-70">{e.video_url ? "Ready" : "Episode"}</span>
               </Link>
             </li>
           ))}
