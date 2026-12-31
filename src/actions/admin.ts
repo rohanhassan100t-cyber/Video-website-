@@ -212,3 +212,49 @@ export async function saveVideoApiProviders(form: FormData) {
   );
   done("/admin/api-providers", error ? error.message : "API providers saved");
 }
+
+
+const blakiteSourceSchema = z.object({
+  episode_id: z.coerce.number().int().positive(),
+  anime_id: z.coerce.number().int().positive(),
+  content_id: z.string().trim().min(1).max(80),
+  season_number: z.coerce.number().int().min(1).max(100),
+  episode_number: z.coerce.number().int().positive(),
+  embed_url: optionalLink,
+  stream_url: optionalLink,
+  download_url: optionalLink,
+}).refine((v) => Boolean(v.embed_url || v.stream_url), { message: "Add an Embed or Stream URL" });
+
+export async function saveBlakiteSource(form: FormData) {
+  const db = await requireAdmin();
+  const animeId = Number(form.get("anime_id"));
+  const parsed = blakiteSourceSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) done(`/admin/blakite?anime=${animeId}`, "Enter Content ID and at least one valid Embed or Stream URL");
+  const v = parsed.data;
+  const row = {
+    episode_id: v.episode_id,
+    label: "Blakite",
+    content_id: v.content_id,
+    season_number: v.season_number,
+    episode_number: v.episode_number,
+    embed_url: v.embed_url,
+    stream_url: v.stream_url,
+    download_url: v.download_url,
+    video_url: v.embed_url || v.stream_url!,
+    sort_order: 0,
+    is_active: true,
+  };
+  const existing = await db.from("episode_video_sources").select("id").eq("episode_id", v.episode_id).eq("label", "Blakite").maybeSingle();
+  const result = existing.data?.id
+    ? await db.from("episode_video_sources").update(row).eq("id", existing.data.id)
+    : await db.from("episode_video_sources").insert(row);
+  done(`/admin/blakite?anime=${animeId}`, result.error ? result.error.message : "Blakite episode links saved");
+}
+
+export async function deleteBlakiteSource(form: FormData) {
+  const db = await requireAdmin();
+  const animeId = Number(form.get("anime_id"));
+  const episodeId = Number(form.get("episode_id"));
+  const { error } = await db.from("episode_video_sources").delete().eq("episode_id", episodeId).eq("label", "Blakite");
+  done(`/admin/blakite?anime=${animeId}`, error ? error.message : "Blakite links removed");
+}
