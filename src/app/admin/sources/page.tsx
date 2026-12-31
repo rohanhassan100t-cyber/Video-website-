@@ -2,6 +2,13 @@ import { saveGlobalVideoSources } from "@/actions/admin";
 import { requireAdmin } from "@/lib/auth";
 
 type Slot = { id: number; label: string; url: string; enabled: boolean };
+const defaultSlots: Slot[] = [
+  { id: 1, label: "VidLink", url: "https://vidlink.pro/anime/{malId}/{episode}/{type}?fallback=true&autoplay=false", enabled: true },
+  { id: 2, label: "Anime Source 2", url: "", enabled: false },
+  { id: 3, label: "Anime Source 3", url: "", enabled: false },
+  { id: 4, label: "Anime Source 4", url: "", enabled: false },
+  { id: 5, label: "Anime Source 5", url: "", enabled: false },
+];
 const input = "w-full min-w-0 rounded-xl border border-white/10 bg-[#0b1120] px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-red-500/60 focus:ring-2 focus:ring-red-500/10";
 const button = "rounded-xl bg-red-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-red-950/20 transition hover:bg-red-500";
 
@@ -9,7 +16,7 @@ export default async function AdminSourcesPage({ searchParams }: { searchParams:
   const { msg } = await searchParams;
   const db = await requireAdmin();
   const { data } = await db.from("site_settings").select("value").eq("key", "global_video_sources").maybeSingle();
-  const slots = (data?.value?.slots ?? []) as Slot[];
+  const savedSlots = (data?.value?.slots ?? []) as Slot[];\n  const slots = savedSlots.length ? savedSlots : defaultSlots;
   const byId = (id: number) => slots.find((slot) => slot.id === id);
   return (
     <main className="mx-auto max-w-5xl space-y-6 px-4 py-7 sm:px-7 sm:py-9">
