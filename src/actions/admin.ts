@@ -258,3 +258,53 @@ export async function deleteBlakiteSource(form: FormData) {
   const { error } = await db.from("episode_video_sources").delete().eq("episode_id", episodeId).eq("label", "Blakite");
   done(`/admin/blakite?anime=${animeId}`, error ? error.message : "Blakite links removed");
 }
+
+
+const bulkBlakiteLineSchema = z.object({
+  episode_number: z.coerce.number().int().positive(),
+  season_number: z.coerce.number().int().min(1).max(100),
+  provider_episode_number: z.coerce.number().int().positive(),
+  embed_url: optionalLink,
+  stream_url: optionalLink,
+  download_url: optionalLink,
+}).refine((v) => Boolean(v.embed_url || v.stream_url), { message: "Add an Embed or Stream URL" });
+
+export async function bulkSaveBlakiteSources(form: FormData) {
+  const db = await requireAdmin();
+  const animeId = Number(form.get("anime_id"));
+  const contentId = String(form.get("content_id") ?? "").trim();
+  const lines = String(form.get("lines") ?? "").split("\\n").map((line) => line.trim()).filter(Boolean);
+  const path = `/admin/blakite?anime=${animeId}`;
+  if (!Number.isInteger(animeId) || animeId < 1 || !contentId) done(path, "Select a title and enter the Blakite Content ID");
+  const parsed = lines.map((line) => {
+    const [episode_number, season_number, provider_episode_number, embed_url, stream_url, download_url] = line.split("|").map((part) => part.trim());
+    return bulkBlakiteLineSchema.safeParse({ episode_number, season_number: season_number || "1", provider_episode_number: provider_episode_number || episode_number, embed_url: embed_url || "", stream_url: stream_url || "", download_url: download_url || "" });
+  });
+  const bad = parsed.findIndex((result) => !result.success);
+  if (!parsed.length || bad >= 0) done(path, `Bulk format error on line ${bad + 1}. Use: episode | season | provider episode | embed URL | stream URL | download URL`);
+  const { data: episodes, error: episodeError } = await db.from("episodes").select("id,number").eq("anime_id", animeId);
+  if (episodeError) done(path, episodeError.message);
+  const episodeMap = new Map((episodes ?? []).map((episode) => [Number(episode.number), episode.id]));
+  const missing = parsed.findIndex((result) => !episodeMap.has(result.data!.episode_number));
+  if (missing >= 0) done(path, `Episode ${parsed[missing].data!.episode_number} is not in Episodes. Add it there first.`);
+  const rows = parsed.map((result) => {
+    const v = result.data!;
+    return { episode_id: episodeMap.get(v.episode_number), label: "Blakite", content_id: contentId, season_number: v.season_number, episode_number: v.provider_episode_number, embed_url: v.embed_url, stream_url: v.stream_url, download_url: v.download_url, video_url: v.embed_url || v.stream_url!, sort_order: 0, is_active: true };
+  });
+  for (const row of rows) {
+    const existing = await db.from("episode_video_sources").select("id").eq("episode_id", row.episode_id).eq("label", "Blakite").maybeSingle();
+    const result = existing.data?.id
+      ? await db.from("episode_video_sources").update(row).eq("id", existing.data.id)
+      : await db.from("episode_video_sources").insert(row);
+    if (result.error) done(path, result.error.message);
+  }
+  done(path, `${rows.length} Blakite episode link sets saved`);
+}
+
+export async function setBlakiteFanDub(form: FormData) {
+  const db = await requireAdmin();
+  const animeId = Number(form.get("anime_id"));
+  const enabled = form.get("fan_dub") === "true";
+  const { error } = await db.from("anime").update({ fan_dub: enabled }).eq("id", animeId);
+  done(`/admin/blakite?anime=${animeId}`, error ? error.message : enabled ? "Fan Dub enabled for this title" : "Fan Dub disabled for this title");
+}
