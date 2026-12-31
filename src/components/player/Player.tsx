@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { PROGRESS_KEY, read, saveProgress, type Progress, type Saved } from "@/lib/library";
 
 type Subtitle = { label: string; lang: string; url: string };
-export type VideoSource = { id: number; label: string; video_url: string; kind?: "embed" | "file" };
+export type VideoSource = { id: number; label: string; video_url: string; kind?: "embed" | "file"; download_url?: string };
 type Props = { episodeId: number; url: string; sources?: VideoSource[]; subtitles: Subtitle[]; entry: Saved & { key: string } };
 
 const youtubeId = (url: string) => url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([\w-]{11})/)?.[1];
@@ -129,6 +129,11 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
         <video key={activeUrl} ref={videoRef} src={activeUrl.includes(".m3u8") ? undefined : activeUrl} controls playsInline crossOrigin={subtitles.length ? "anonymous" : undefined} onLoadedMetadata={resume} onPlay={countView} onTimeUpdate={() => save()} onPause={() => save(true)} className="aspect-video w-full bg-black">
           {subtitles.map((subtitle) => <track key={subtitle.url} kind="subtitles" src={subtitle.url} srcLang={subtitle.lang} label={subtitle.label} />)}
         </video>
+      )}
+      {selected?.download_url && (
+        <div className="flex justify-center pt-2">
+          <a href={selected.download_url} target="_blank" rel="noopener noreferrer" className="rounded-xl border border-white/10 bg-card px-5 py-2.5 text-sm font-semibold text-white hover:border-brand/60">Download episode</a>
+        </div>
       )}
       {languageSources.length > 0 && (
         <div className="flex items-center justify-center gap-2 pt-2">
