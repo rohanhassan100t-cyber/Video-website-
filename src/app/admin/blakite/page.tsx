@@ -78,12 +78,11 @@ export default async function BlakiteAdminPage({ searchParams }: { searchParams:
 
           <details className="rounded-xl border border-white/10 bg-[#101624] p-3" open={saved?.length === 0}>
             <summary className="cursor-pointer list-none text-sm font-bold text-white">＋ Add episode links</summary>
-            <p className="mb-3 mt-2 text-xs leading-5 text-slate-400">Paste all Blakite URLs below, one URL per line. The panel groups Embed, Stream and Download URLs by content ID, season and episode automatically.</p>
+            <div className="mb-3 mt-2 space-y-1"><p className="text-xs leading-5 text-slate-300">Paste every Blakite link together in this box. You do not need to enter Content ID, Season, Episode, or choose Embed / Stream / Download.</p><p className="text-[11px] leading-5 text-slate-500">Automatic detection reads each URL and groups matching links by content ID, season and episode. Put one URL on each line.</p></div>
             <form action={bulkSaveBlakiteSources} className="space-y-2">
               <input type="hidden" name="anime_id" value={animeId} />
-              <input name="content_id" defaultValue={(saved ?? []).find((s) => s.content_id)?.content_id ?? ""} placeholder="Optional Content ID (only needed for old pipe format)" className={input} />
-              <textarea name="lines" required rows={5} className={input} placeholder={"https://blakiteapi.xyz/embed/0223564/2-1\nhttps://blakiteapi.xyz/stream/0223564/2-1\nhttps://blakiteapi.xyz/download/0223564/2-1\nhttps://blakiteapi.xyz/embed/0223564/2-2\nhttps://blakiteapi.xyz/stream/0223564/2-2\nhttps://blakiteapi.xyz/download/0223564/2-2"} />
-              <button className={button}>Auto Detect & Save Episodes</button>
+              <textarea name="lines" required rows={9} className={input} placeholder={"Paste all links here, one per line...\nhttps://blakiteapi.xyz/embed/0223564/2-1\nhttps://blakiteapi.xyz/stream/0223564/2-1\nhttps://blakiteapi.xyz/download/0223564/2-1\nhttps://blakiteapi.xyz/embed/0223564/2-2\nhttps://blakiteapi.xyz/stream/0223564/2-2\nhttps://blakiteapi.xyz/download/0223564/2-2"} />
+              <button className={button}>Detect All Links & Save Episodes</button>
             </form>
           </details>
 
