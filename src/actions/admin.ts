@@ -274,7 +274,7 @@ export async function bulkSaveBlakiteSources(form: FormData) {
   const animeId = Number(form.get("anime_id"));
   const pasted = String(form.get("lines") ?? "").trim();
   const fallbackContentId = String(form.get("content_id") ?? "").trim();
-  const path = \`/admin/blakite?anime=\${animeId}\`;
+  const path = `/admin/blakite?anime=${animeId}`;
   if (!Number.isInteger(animeId) || animeId < 1 || !pasted) done(path, "Select a title and paste the Blakite URLs");
 
   type LinkSet = { contentId: string; season: number; providerEpisode: number; embed: string | null; stream: string | null; download: string | null };
@@ -290,11 +290,11 @@ export async function bulkSaveBlakiteSources(form: FormData) {
         done(path, "Only Blakite URLs are accepted in the paste box");
       }
       const match = url.pathname.match(/^\/(embed|stream|download)\/([^/]+)\/(\d+)-(\d+)\/?$/i);
-      if (!match) done(path, \`Could not read this URL: \${raw}\`);
+      if (!match) done(path, `Could not read this URL: ${raw}`);
       const [, kind, contentId, seasonText, episodeText] = match;
       const season = Number(seasonText);
       const providerEpisode = Number(episodeText);
-      const key = \`\${contentId}:\${season}:\${providerEpisode}\`;
+      const key = `${contentId}:${season}:${providerEpisode}`;
       const item = grouped.get(key) ?? { contentId, season, providerEpisode, embed: null, stream: null, download: null };
       const field = kind.toLowerCase() as "embed" | "stream" | "download";
       item[field] = url.toString();
@@ -315,7 +315,7 @@ export async function bulkSaveBlakiteSources(form: FormData) {
       } else if (parts.length >= 6) {
         [episode, season, providerEpisode, embed, stream, download] = parts;
       } else {
-        done(path, \`Line \${index + 1}: paste raw Blakite URLs (one per line), or use the old pipe-separated format\`);
+        done(path, `Line ${index + 1}: paste raw Blakite URLs (one per line), or use the old pipe-separated format`);
       }
       const parsed = bulkBlakiteLineSchema.safeParse({
         episode_number: episode,
@@ -325,11 +325,11 @@ export async function bulkSaveBlakiteSources(form: FormData) {
         stream_url: stream || "",
         download_url: download || "",
       });
-      if (!parsed.success) done(path, \`Bulk format error on line \${index + 1}\`);
+      if (!parsed.success) done(path, `Bulk format error on line ${index + 1}`);
       const contentId = fallbackContentId;
       if (!contentId) done(path, "Enter the Blakite Content ID for pipe-separated lines");
       const v = parsed.data;
-      const key = \`\${contentId}:\${v.season_number}:\${v.provider_episode_number}\`;
+      const key = `${contentId}:${v.season_number}:${v.provider_episode_number}`;
       grouped.set(key, { contentId, season: v.season_number, providerEpisode: v.provider_episode_number, embed: v.embed_url, stream: v.stream_url, download: v.download_url });
     }
   }
@@ -381,7 +381,7 @@ export async function bulkSaveBlakiteSources(form: FormData) {
       : await db.from("episode_video_sources").insert(row);
     if (result.error) done(path, result.error.message);
   }
-  done(path, \`\${items.length} episode link sets saved from \${rawLines.length} pasted URLs\`);
+  done(path, `${items.length} episode link sets saved from ${rawLines.length} pasted URLs`);
 }
 
 export async function setBlakiteFanDub(form: FormData) {
