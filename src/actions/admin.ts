@@ -272,58 +272,100 @@ const bulkBlakiteLineSchema = z.object({
 export async function bulkSaveBlakiteSources(form: FormData) {
   const db = await requireAdmin();
   const animeId = Number(form.get("anime_id"));
-  const contentId = String(form.get("content_id") ?? "").trim();
-  const lines = String(form.get("lines") ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
-  const path = `/admin/blakite?anime=${animeId}`;
-  if (!Number.isInteger(animeId) || animeId < 1 || !contentId) done(path, "Select a title and enter the Blakite Content ID");
-  const parsed = lines.map((line, index) => {
-    const parts = line.split("|").map((part) => part.trim());
-    let episode_number: string | undefined;
-    let season_number = "1";
-    let provider_episode_number: string | undefined;
-    let embed_url = "";
-    let stream_url = "";
-    let download_url = "";
+  const pasted = String(form.get("lines") ?? "").trim();
+  const fallbackContentId = String(form.get("content_id") ?? "").trim();
+  const path = \`/admin/blakite?anime=\${animeId}\`;
+  if (!Number.isInteger(animeId) || animeId < 1 || !pasted) done(path, "Select a title and paste the Blakite URLs");
 
-    // Short format: episode | embed URL | stream URL | download URL
-    if (parts.length === 4) {
-      [episode_number, embed_url, stream_url, download_url] = parts;
-      provider_episode_number = episode_number;
-    // Full format: episode | season | provider episode | embed URL | stream URL | download URL
-    } else if (parts.length >= 6) {
-      [episode_number, season_number, provider_episode_number, embed_url, stream_url, download_url] = parts;
-    } else {
-      return bulkBlakiteLineSchema.safeParse({});
+  type LinkSet = { contentId: string; season: number; providerEpisode: number; embed: string | null; stream: string | null; download: string | null };
+  const grouped = new Map<string, LinkSet>();
+  const rawLines = pasted.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const isRawUrlList = rawLines.every((line) => /^https?:\/\//i.test(line));
+
+  if (isRawUrlList) {
+    for (const raw of rawLines) {
+      let url: URL;
+      try { url = new URL(raw); } catch { done(path, "One of the pasted lines is not a valid URL"); }
+      if (url.hostname !== "blakiteapi.xyz" && !url.hostname.endsWith(".blakiteapi.xyz")) {
+        done(path, "Only Blakite URLs are accepted in the paste box");
+      }
+      const match = url.pathname.match(/^\/(embed|stream|download)\/([^/]+)\/(\d+)-(\d+)\/?$/i);
+      if (!match) done(path, \`Could not read this URL: \${raw}\`);
+      const [, kind, contentId, seasonText, episodeText] = match;
+      const season = Number(seasonText);
+      const providerEpisode = Number(episodeText);
+      const key = \`\${contentId}:\${season}:\${providerEpisode}\`;
+      const item = grouped.get(key) ?? { contentId, season, providerEpisode, embed: null, stream: null, download: null };
+      const field = kind.toLowerCase() as "embed" | "stream" | "download";
+      item[field] = url.toString();
+      grouped.set(key, item);
     }
+  } else {
+    for (const [index, line] of rawLines.entries()) {
+      const parts = line.split("|").map((part) => part.trim());
+      let episode: string | undefined;
+      let season = "1";
+      let providerEpisode: string | undefined;
+      let embed = "";
+      let stream = "";
+      let download = "";
+      if (parts.length === 4) {
+        [episode, embed, stream, download] = parts;
+        providerEpisode = episode;
+      } else if (parts.length >= 6) {
+        [episode, season, providerEpisode, embed, stream, download] = parts;
+      } else {
+        done(path, \`Line \${index + 1}: paste raw Blakite URLs (one per line), or use the old pipe-separated format\`);
+      }
+      const parsed = bulkBlakiteLineSchema.safeParse({
+        episode_number: episode,
+        season_number: season,
+        provider_episode_number: providerEpisode || episode,
+        embed_url: embed || "",
+        stream_url: stream || "",
+        download_url: download || "",
+      });
+      if (!parsed.success) done(path, \`Bulk format error on line \${index + 1}\`);
+      const contentId = fallbackContentId;
+      if (!contentId) done(path, "Enter the Blakite Content ID for pipe-separated lines");
+      const v = parsed.data;
+      const key = \`\${contentId}:\${v.season_number}:\${v.provider_episode_number}\`;
+      grouped.set(key, { contentId, season: v.season_number, providerEpisode: v.provider_episode_number, embed: v.embed_url, stream: v.stream_url, download: v.download_url });
+    }
+  }
 
-    return bulkBlakiteLineSchema.safeParse({
-      episode_number,
-      season_number,
-      provider_episode_number: provider_episode_number || episode_number,
-      embed_url: embed_url || "",
-      stream_url: stream_url || "",
-      download_url: download_url || "",
-    });
-  });
-  const bad = parsed.findIndex((result) => !result.success);
-  if (!parsed.length || bad >= 0) done(path, `Bulk format error on line ${bad + 1}. Use either: episode | embed URL | stream URL | download URL, or episode | season | provider episode | embed URL | stream URL | download URL`);
+  const items = [...grouped.values()];
+  if (!items.length) done(path, "No episode URLs found");
+  const contentIds = [...new Set(items.map((item) => item.contentId))];
+  if (contentIds.length !== 1) done(path, "Paste URLs for one Blakite content ID at a time");
   const { data: episodes, error: episodeError } = await db.from("episodes").select("id,number").eq("anime_id", animeId);
   if (episodeError) done(path, episodeError.message);
   const episodeMap = new Map((episodes ?? []).map((episode) => [Number(episode.number), episode.id]));
-  const missing = parsed.findIndex((result) => !episodeMap.has(result.data!.episode_number));
-  if (missing >= 0) done(path, `Episode ${parsed[missing].data!.episode_number} is not in Episodes. Add it there first.`);
-  const rows = parsed.map((result) => {
-    const v = result.data!;
-    return { episode_id: episodeMap.get(v.episode_number), label: "Blakite", content_id: contentId, season_number: v.season_number, episode_number: v.provider_episode_number, embed_url: v.embed_url, stream_url: v.stream_url, download_url: v.download_url, video_url: v.embed_url || v.stream_url!, sort_order: 0, is_active: true };
-  });
-  for (const row of rows) {
-    const existing = await db.from("episode_video_sources").select("id").eq("episode_id", row.episode_id).eq("label", "Blakite").maybeSingle();
+  const missing = items.find((item) => !episodeMap.has(item.providerEpisode));
+  if (missing) done(path, \`Episode \${missing.providerEpisode} is missing under Admin → Episodes. Create that episode first.\`);
+
+  for (const item of items) {
+    const episodeId = episodeMap.get(item.providerEpisode)!;
+    const row = {
+      episode_id: episodeId,
+      label: "Blakite",
+      content_id: item.contentId,
+      season_number: item.season,
+      episode_number: item.providerEpisode,
+      embed_url: item.embed,
+      stream_url: item.stream,
+      download_url: item.download,
+      video_url: item.embed || item.stream!,
+      sort_order: 0,
+      is_active: true,
+    };
+    const existing = await db.from("episode_video_sources").select("id").eq("episode_id", episodeId).eq("label", "Blakite").maybeSingle();
     const result = existing.data?.id
       ? await db.from("episode_video_sources").update(row).eq("id", existing.data.id)
       : await db.from("episode_video_sources").insert(row);
     if (result.error) done(path, result.error.message);
   }
-  done(path, `${rows.length} Blakite episode link sets saved`);
+  done(path, \`\${items.length} episode link sets saved from \${rawLines.length} pasted URLs\`);
 }
 
 export async function setBlakiteFanDub(form: FormData) {
