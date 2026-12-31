@@ -41,7 +41,7 @@ export default async function AdminAnimePage({ searchParams }: { searchParams: P
         {field("trailer_url", "Trailer URL")}
         <input name="genres" placeholder="Genres (comma separated)" aria-label="Genres" defaultValue={item?.genres?.join(", ") ?? ""} className={input} />
         {field("year", "Year")}
-        {field("total_episodes", "Total episodes")}
+        {field("total_episodes", "Total episodes")}\n        {field("tmdb_id", "TMDB ID (required for VidLink TV / Movie)")}\n        {field("season_number", "Season number (TV Series, default 1)") }
         <button className={button}>Save</button>
         {item && <Link href="/admin/anime" className="ml-3 text-sm font-semibold text-slate-400 hover:text-white">Cancel</Link>}
       </form>
