@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bookmark, Home, LayoutGrid, Search } from "lucide-react";
+import { Bookmark, Clapperboard, Home, LayoutGrid, Search, Tv } from "lucide-react";
 
 const links = [
   { href: "/", label: "Home", icon: Home },
-  { href: "/browse", label: "Browse", icon: LayoutGrid },
+  { href: "/browse", label: "Anime", icon: LayoutGrid },
+  { href: "/movies", label: "Movies", icon: Clapperboard },
+  { href: "/series", label: "TV Series", icon: Tv },
   { href: "/my-list", label: "My List", icon: Bookmark },
   { href: "/search", label: "Search", icon: Search },
 ];
@@ -23,10 +25,10 @@ export default function Navbar() {
           ))}
         </nav>
       </header>
-      <nav aria-label="Mobile" className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-4 border-t border-white/10 bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav aria-label="Mobile" className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-6 border-t border-white/10 bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
         {links.map(({ href, label, icon: Icon }) => (
-          <Link key={href} href={href} className={`flex flex-col items-center gap-1 py-2 text-xs ${path === href ? "text-brand" : "text-neutral-400"}`}>
-            <Icon size={20} /> {label}
+          <Link key={href} href={href} className={`flex flex-col items-center gap-1 py-2 text-[10px] ${path === href ? "text-brand" : "text-neutral-400"}`}>
+            <Icon size={19} /> {label}
           </Link>
         ))}
       </nav>
