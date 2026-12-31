@@ -192,6 +192,7 @@ export async function saveVideoApiProviders(form: FormData) {
       endpoint: String(form.get(`api_${id}_endpoint`) ?? "").trim(),
       videoPath: String(form.get(`api_${id}_video_path`) ?? "").trim().slice(0, 160),
       labelPath: String(form.get(`api_${id}_label_path`) ?? "").trim().slice(0, 160),
+      mode: form.get(`api_${id}_mode`) === "file" ? "file" as const : "embed" as const,
       enabled: form.get(`api_${id}_enabled`) === "on",
     };
   });
