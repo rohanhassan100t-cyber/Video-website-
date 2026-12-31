@@ -8,7 +8,8 @@ const links = [
   { href: "/", label: "Home", icon: Home },
   { href: "/browse", label: "Anime", icon: LayoutGrid },
   { href: "/movies", label: "Movies", icon: Clapperboard },
-  { href: "/series", label: "TV Series", icon: Tv },\n  { href: "/fan-dub", label: "Fan Dub", icon: Mic2 },
+  { href: "/series", label: "TV Series", icon: Tv },
+  { href: "/fan-dub", label: "Fan Dub", icon: Mic2 },
   { href: "/my-list", label: "My List", icon: Bookmark },
   { href: "/search", label: "Search", icon: Search },
 ];
