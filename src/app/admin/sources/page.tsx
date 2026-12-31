@@ -16,7 +16,8 @@ export default async function AdminSourcesPage({ searchParams }: { searchParams:
   const { msg } = await searchParams;
   const db = await requireAdmin();
   const { data } = await db.from("site_settings").select("value").eq("key", "global_video_sources").maybeSingle();
-  const savedSlots = (data?.value?.slots ?? []) as Slot[];\n  const slots = savedSlots.length ? savedSlots : defaultSlots;
+  const savedSlots = (data?.value?.slots ?? []) as Slot[];
+  const slots = savedSlots.length ? savedSlots : defaultSlots;
   const byId = (id: number) => slots.find((slot) => slot.id === id);
   return (
     <main className="mx-auto max-w-5xl space-y-6 px-4 py-7 sm:px-7 sm:py-9">
