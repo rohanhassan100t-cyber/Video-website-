@@ -22,8 +22,8 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
   const [embedState, setEmbedState] = useState<"loading" | "ready" | "slow" | "error">("loading");
   const [sourceConfirmed, setSourceConfirmed] = useState(false);
   const [audioType, setAudioType] = useState<"sub" | "dub">("sub");
-  const languageSources = allSources.filter((source) => /\((Sub|Dub)\)$/i.test(source.label));
-  const visibleSources = languageSources.length ? languageSources.filter((source) => source.label.toLowerCase().endsWith("(" + audioType + ")")) : allSources;
+  const languageSources = useMemo(() => allSources.filter((source) => /\((Sub|Dub)\)$/i.test(source.label)), [allSources]);
+  const visibleSources = useMemo(() => languageSources.length ? languageSources.filter((source) => source.label.toLowerCase().endsWith("(" + audioType + ")")) : allSources, [allSources, audioType, languageSources]);
   const selected = visibleSources.find((source) => source.id === selectedId) ?? visibleSources[0] ?? allSources.find((source) => source.id === selectedId) ?? allSources[0];
   const activeUrl = selected?.video_url ?? "";
   const youtube = youtubeId(activeUrl);
@@ -50,7 +50,6 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
     // Cross-origin players do not expose reliable playback errors to this page.
     // Use a conservative timeout to try the next configured source automatically.
     const fallbackTimer = window.setTimeout(() => {
-      const currentIndex = allSources.findIndex((source) => source.id === selected.id);
       const currentVisibleIndex = visibleSources.findIndex((source) => source.id === selected.id);
       const nextSource = visibleSources.slice(currentVisibleIndex + 1).find((source) => !attemptedSources.current.has(source.id));
       if (nextSource) {
