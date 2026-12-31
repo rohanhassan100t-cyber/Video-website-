@@ -180,3 +180,31 @@ export async function saveGlobalVideoSources(form: FormData) {
   );
   done("/admin/sources", error ? error.message : "Five video source slots saved");
 }
+
+
+export async function saveVideoApiProviders(form: FormData) {
+  const db = await requireAdmin();
+  const providers = Array.from({ length: 5 }, (_, index) => {
+    const id = index + 1;
+    return {
+      id,
+      name: String(form.get(`api_${id}_name`) ?? `API Provider ${id}`).trim().slice(0, 60) || `API Provider ${id}`,
+      endpoint: String(form.get(`api_${id}_endpoint`) ?? "").trim(),
+      videoPath: String(form.get(`api_${id}_video_path`) ?? "").trim().slice(0, 160),
+      labelPath: String(form.get(`api_${id}_label_path`) ?? "").trim().slice(0, 160),
+      enabled: form.get(`api_${id}_enabled`) === "on",
+    };
+  });
+  const invalid = providers.find((provider) => provider.endpoint && (() => {
+    try {
+      const sample = provider.endpoint.replaceAll("{anilistId}", "1").replaceAll("{malId}", "1").replaceAll("{episode}", "1").replaceAll("{type}", "sub");
+      return new URL(sample).protocol !== "https:";
+    } catch { return true; }
+  })());
+  if (invalid) done("/admin/api-providers", `API ${invalid.id}: use a valid HTTPS endpoint`);
+  const { error } = await db.from("site_settings").upsert(
+    { key: "video_api_providers", value: { providers }, updated_at: new Date().toISOString() },
+    { onConflict: "key" },
+  );
+  done("/admin/api-providers", error ? error.message : "API providers saved");
+}
