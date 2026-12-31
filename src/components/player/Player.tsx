@@ -116,7 +116,7 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
     <section className="space-y-2">
       <div className="flex flex-wrap items-center gap-2 px-1">
         {languageSources.length > 0 && <select aria-label="Audio language" value={audioType} onChange={(event) => { const value = event.target.value as "sub" | "dub"; setAudioType(value); attemptedSources.current.clear(); const next = languageSources.find((source) => source.label.toLowerCase().endsWith("(" + value + ")")); if (next) setSelectedId(next.id); }} className="rounded bg-card px-3 py-2 text-sm"><option value="sub">Sub</option><option value="dub">Dub</option></select>}
-        {visibleSources.length > 1 && <select aria-label="Server" value={selected?.id ?? 0} onChange={(event) => { attemptedSources.current.clear(); setSourceConfirmed(false); setSelectedId(Number(event.target.value)); }} className="max-w-full rounded bg-card px-3 py-2 text-sm">
+        {visibleSources.length > 1 && <select aria-label="Server" value={selected?.id ?? 0} onChange={(event) => { attemptedSources.current.clear(); setSelectedId(Number(event.target.value)); }} className="max-w-full rounded bg-card px-3 py-2 text-sm">
           {visibleSources.map((source, index) => <option key={source.id} value={source.id}>Server {index + 1}</option>)}
         </select>}
       </div>
