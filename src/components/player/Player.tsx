@@ -20,7 +20,6 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
   ], [url, sources]);
   const [selectedId, setSelectedId] = useState(allSources[0]?.id ?? 0);
   const [embedState, setEmbedState] = useState<"loading" | "ready" | "slow" | "error">("loading");
-  const [sourceConfirmed, setSourceConfirmed] = useState(false);
   const [audioType, setAudioType] = useState<"sub" | "dub">("sub");
   const languageSources = useMemo(() => allSources.filter((source) => /\((Sub|Dub)\)$/i.test(source.label)), [allSources]);
   const visibleSources = useMemo(() => languageSources.length ? languageSources.filter((source) => source.label.toLowerCase().endsWith("(" + audioType + ")")) : allSources, [allSources, audioType, languageSources]);
@@ -33,13 +32,12 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
   useEffect(() => {
     if (!visibleSources.some((source) => source.id === selectedId)) {
       attemptedSources.current.clear();
-      setSourceConfirmed(false);
       setSelectedId(visibleSources[0]?.id ?? allSources[0]?.id ?? 0);
     }
   }, [allSources, selectedId, visibleSources]);
 
   useEffect(() => {
-    if (!isEmbed || !activeUrl || !selected || sourceConfirmed) return;
+    if (!isEmbed || !activeUrl || !selected) return;
     attemptedSources.current.add(selected.id);
     setEmbedState("loading");
 
@@ -63,7 +61,7 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
       window.clearTimeout(slowTimer);
       window.clearTimeout(fallbackTimer);
     };
-  }, [activeUrl, allSources, isEmbed, selected, sourceConfirmed, visibleSources]);
+  }, [activeUrl, isEmbed, selected, visibleSources]);
 
   function countView() {
     if (viewed.current || episodeId < 1) return;
@@ -117,7 +115,7 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
   return (
     <section className="space-y-2">
       <div className="flex flex-wrap items-center gap-2 px-1">
-        {languageSources.length > 0 && <select aria-label="Audio language" value={audioType} onChange={(event) => { const value = event.target.value as "sub" | "dub"; setAudioType(value); attemptedSources.current.clear(); setSourceConfirmed(false); const next = languageSources.find((source) => source.label.toLowerCase().endsWith("(" + value + ")")); if (next) setSelectedId(next.id); }} className="rounded bg-card px-3 py-2 text-sm"><option value="sub">Sub</option><option value="dub">Dub</option></select>}
+        {languageSources.length > 0 && <select aria-label="Audio language" value={audioType} onChange={(event) => { const value = event.target.value as "sub" | "dub"; setAudioType(value); attemptedSources.current.clear(); const next = languageSources.find((source) => source.label.toLowerCase().endsWith("(" + value + ")")); if (next) setSelectedId(next.id); }} className="rounded bg-card px-3 py-2 text-sm"><option value="sub">Sub</option><option value="dub">Dub</option></select>}
         {visibleSources.length > 1 && <select aria-label="Server" value={selected?.id ?? 0} onChange={(event) => { attemptedSources.current.clear(); setSourceConfirmed(false); setSelectedId(Number(event.target.value)); }} className="max-w-full rounded bg-card px-3 py-2 text-sm">
           {visibleSources.map((source, index) => <option key={source.id} value={source.id}>Server {index + 1}</option>)}
         </select>}
@@ -129,7 +127,7 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
       ) : isEmbed ? (
         <div className="relative aspect-video w-full overflow-hidden bg-black">
           <iframe key={activeUrl} src={vidlink || selected?.kind === "embed" ? activeUrl : `https://www.youtube-nocookie.com/embed/${youtube}`} title={`${entry.title} video player`} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen loading="eager" onLoad={() => { countView(); }} onError={() => setEmbedState("slow")} referrerPolicy="strict-origin-when-cross-origin" className="absolute inset-0 h-full w-full border-0 bg-black" />
-          {!sourceConfirmed && embedState !== "error" && <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 p-3"><p className="rounded bg-black/80 px-3 py-2 text-center text-xs text-white">{embedState === "slow" ? "Still waiting. Trying the next source automatically in a moment." : "If playback starts, tap the button to keep this source."}</p><button type="button" onClick={() => { setSourceConfirmed(true); setEmbedState("ready"); }} className="rounded bg-emerald-600 px-3 py-2 text-xs font-semibold text-white">Video is playing — keep this source</button></div>}
+          {embedState !== "error" && <div className="pointer-events-none absolute inset-x-0 bottom-0 p-2"><p className="mx-auto w-fit rounded bg-black/75 px-3 py-2 text-center text-xs text-white">{embedState === "slow" ? "Server slow. Automatically switching to the next server…" : "Connecting to server…"}</p></div>}
           {embedState === "error" && <div className="absolute inset-x-0 bottom-0 p-3"><p className="rounded bg-black/80 px-3 py-2 text-center text-xs text-white">All configured sources were tried. Choose a source to retry.</p></div>}
           {(vidlink || selected?.kind === "embed") && <a href={activeUrl} target="_blank" rel="noopener noreferrer" className="absolute right-2 top-2 rounded bg-black/75 px-3 py-2 text-xs font-medium text-white underline underline-offset-2">Open player separately</a>}
         </div>
