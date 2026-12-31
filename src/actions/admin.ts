@@ -273,7 +273,7 @@ export async function bulkSaveBlakiteSources(form: FormData) {
   const db = await requireAdmin();
   const animeId = Number(form.get("anime_id"));
   const contentId = String(form.get("content_id") ?? "").trim();
-  const lines = String(form.get("lines") ?? "").split("\\n").map((line) => line.trim()).filter(Boolean);
+  const lines = String(form.get("lines") ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
   const path = `/admin/blakite?anime=${animeId}`;
   if (!Number.isInteger(animeId) || animeId < 1 || !contentId) done(path, "Select a title and enter the Blakite Content ID");
   const parsed = lines.map((line) => {
