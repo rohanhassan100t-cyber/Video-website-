@@ -18,6 +18,7 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
     ...sources.filter((source) => source.video_url && source.video_url !== url),
   ], [url, sources]);
   const [selectedId, setSelectedId] = useState(allSources[0]?.id ?? 0);
+  const [embedState, setEmbedState] = useState<"loading" | "ready" | "slow" | "error">("loading");
   const selected = allSources.find((source) => source.id === selectedId) ?? allSources[0];
   const activeUrl = selected?.video_url ?? "";
   const youtube = youtubeId(activeUrl);
@@ -27,6 +28,13 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
   useEffect(() => {
     if (!allSources.some((source) => source.id === selectedId)) setSelectedId(allSources[0]?.id ?? 0);
   }, [allSources, selectedId]);
+
+  useEffect(() => {
+    if (!isEmbed || !activeUrl) return;
+    setEmbedState("loading");
+    const timeout = window.setTimeout(() => setEmbedState((state) => state === "loading" ? "slow" : state), 12000);
+    return () => window.clearTimeout(timeout);
+  }, [activeUrl, isEmbed]);
 
   function countView() {
     if (viewed.current || episodeId < 1) return;
@@ -92,7 +100,11 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
           <div><p className="font-semibold text-white">Video not available</p><p className="mt-2 text-sm text-neutral-400">This episode is listed, but no playable video source is currently available.</p></div>
         </div>
       ) : isEmbed ? (
-        <iframe key={activeUrl} src={vidlink ? activeUrl : `https://www.youtube-nocookie.com/embed/${youtube}`} title={entry.title} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen onLoad={countView} referrerPolicy="origin" className="aspect-video w-full bg-black" />
+        <div className="relative aspect-video w-full overflow-hidden bg-black">
+          <iframe key={activeUrl} src={vidlink ? activeUrl : `https://www.youtube-nocookie.com/embed/${youtube}`} title={`${entry.title} video player`} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen loading="eager" onLoad={() => { setEmbedState("ready"); countView(); }} onError={() => setEmbedState("error")} referrerPolicy="strict-origin-when-cross-origin" className="absolute inset-0 h-full w-full border-0 bg-black" />
+          {embedState !== "ready" && <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center p-3"><p className="rounded bg-black/80 px-3 py-2 text-center text-xs text-white">{embedState === "error" ? "Player could not load. Try opening the source separately." : embedState === "slow" ? "Player is taking longer than expected. If the screen stays black, open the source separately." : "Loading video player…"}</p></div>}
+          {vidlink && <a href={activeUrl} target="_blank" rel="noopener noreferrer" className="absolute right-2 top-2 rounded bg-black/75 px-3 py-2 text-xs font-medium text-white underline underline-offset-2">Open player separately</a>}
+        </div>
       ) : (
         <video
           key={activeUrl}
