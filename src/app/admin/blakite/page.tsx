@@ -82,7 +82,7 @@ export default async function BlakiteAdminPage({ searchParams }: { searchParams:
             <form action={bulkSaveBlakiteSources} className="space-y-2">
               <input type="hidden" name="anime_id" value={animeId} />
               <input name="content_id" defaultValue={(saved ?? []).find((s) => s.content_id)?.content_id ?? ""} placeholder="Optional Content ID (only needed for old pipe format)" className={input} />
-              <textarea name="lines" required rows={5} className={input} placeholder={"1 | 1 | 1 | https://blakiteapi.xyz/embed/0223564/1-1 | https://blakiteapi.xyz/stream/0223564/1-1 | https://blakiteapi.xyz/download/0223564/1-1\n2 | 1 | 2 | https://blakiteapi.xyz/embed/0223564/1-2 | https://blakiteapi.xyz/stream/0223564/1-2 | https://blakiteapi.xyz/download/0223564/1-2"} />
+              <textarea name="lines" required rows={5} className={input} placeholder={"https://blakiteapi.xyz/embed/0223564/2-1\nhttps://blakiteapi.xyz/stream/0223564/2-1\nhttps://blakiteapi.xyz/download/0223564/2-1\nhttps://blakiteapi.xyz/embed/0223564/2-2\nhttps://blakiteapi.xyz/stream/0223564/2-2\nhttps://blakiteapi.xyz/download/0223564/2-2"} />
               <button className={button}>Auto Detect & Save Episodes</button>
             </form>
           </details>
