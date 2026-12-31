@@ -120,7 +120,7 @@ const load = cache(async (id: string, episode: string) => {
   if (current.id > 0 && canUsePrivateSources) {
     const result = await authClient.from("episode_video_sources").select("id,label,video_url,embed_url,stream_url,download_url").eq("episode_id", current.id).eq("is_active", true).order("sort_order");
     if (result.error && result.error.code !== "42P01") throw new Error("Video source database error");
-    sources.push(...((result.data ?? []).map((row) => ({ id: row.id, label: row.label, video_url: row.embed_url || row.stream_url || row.video_url, kind: row.embed_url ? "embed" as const : undefined, download_url: row.download_url || undefined })) as VideoSource[]));
+    sources.push(...((result.data ?? []).map((row) => ({ id: row.id, label: row.embed_url || row.stream_url ? `${row.label} (Sub)` : row.label, video_url: row.embed_url || row.stream_url || row.video_url, kind: row.embed_url ? "embed" as const : undefined, download_url: row.download_url || undefined })) as VideoSource[]));
   }
 
   const savedSlots = (globalRow?.value?.slots ?? []) as GlobalSlot[];
