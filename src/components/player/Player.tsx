@@ -13,6 +13,7 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
   const videoRef = useRef<HTMLVideoElement>(null);
   const viewed = useRef(false);
   const lastSave = useRef(0);
+  const attemptedSources = useRef<Set<number>>(new Set());
   const allSources = useMemo(() => [
     ...(url ? [{ id: 0, label: "Default source", video_url: url }] : []),
     ...sources.filter((source) => source.video_url && source.video_url !== url),
@@ -30,11 +31,31 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
   }, [allSources, selectedId]);
 
   useEffect(() => {
-    if (!isEmbed || !activeUrl) return;
+    if (!isEmbed || !activeUrl || !selected) return;
+    attemptedSources.current.add(selected.id);
     setEmbedState("loading");
-    const timeout = window.setTimeout(() => setEmbedState((state) => state === "loading" ? "slow" : state), 12000);
-    return () => window.clearTimeout(timeout);
-  }, [activeUrl, isEmbed]);
+
+    const slowTimer = window.setTimeout(() => {
+      setEmbedState((state) => state === "loading" ? "slow" : state);
+    }, 12000);
+
+    // Cross-origin players do not expose reliable playback errors to this page.
+    // Use a conservative timeout to try the next configured source automatically.
+    const fallbackTimer = window.setTimeout(() => {
+      const currentIndex = allSources.findIndex((source) => source.id === selected.id);
+      const nextSource = allSources.slice(currentIndex + 1).find((source) => !attemptedSources.current.has(source.id));
+      if (nextSource) {
+        setSelectedId(nextSource.id);
+      } else {
+        setEmbedState("error");
+      }
+    }, 25000);
+
+    return () => {
+      window.clearTimeout(slowTimer);
+      window.clearTimeout(fallbackTimer);
+    };
+  }, [activeUrl, allSources, isEmbed, selected]);
 
   function countView() {
     if (viewed.current || episodeId < 1) return;
@@ -90,7 +111,7 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
       {allSources.length > 1 && (
         <div className="flex flex-wrap items-center gap-2 px-1">
           <label htmlFor="video-source" className="text-sm text-neutral-400">Video source</label>
-          <select id="video-source" value={selectedId} onChange={(event) => setSelectedId(Number(event.target.value))} className="max-w-full rounded bg-card px-3 py-2 text-sm">
+          <select id="video-source" value={selectedId} onChange={(event) => { attemptedSources.current.clear(); setSelectedId(Number(event.target.value)); }} className="max-w-full rounded bg-card px-3 py-2 text-sm">
             {allSources.map((source) => <option key={source.id} value={source.id}>{source.label}</option>)}
           </select>
         </div>
@@ -101,8 +122,8 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
         </div>
       ) : isEmbed ? (
         <div className="relative aspect-video w-full overflow-hidden bg-black">
-          <iframe key={activeUrl} src={vidlink || selected?.kind === "embed" ? activeUrl : `https://www.youtube-nocookie.com/embed/${youtube}`} title={`${entry.title} video player`} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen loading="eager" onLoad={() => { setEmbedState("ready"); countView(); }} onError={() => setEmbedState("error")} referrerPolicy="strict-origin-when-cross-origin" className="absolute inset-0 h-full w-full border-0 bg-black" />
-          {embedState !== "ready" && <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center p-3"><p className="rounded bg-black/80 px-3 py-2 text-center text-xs text-white">{embedState === "error" ? "Player could not load. Try opening the source separately." : embedState === "slow" ? "Player is taking longer than expected. If the screen stays black, open the source separately." : "Loading video player…"}</p></div>}
+          <iframe key={activeUrl} src={vidlink || selected?.kind === "embed" ? activeUrl : `https://www.youtube-nocookie.com/embed/${youtube}`} title={`${entry.title} video player`} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen loading="eager" onLoad={() => { countView(); }} onError={() => setEmbedState("slow")} referrerPolicy="strict-origin-when-cross-origin" className="absolute inset-0 h-full w-full border-0 bg-black" />
+          {embedState !== "ready" && <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center p-3"><p className="rounded bg-black/80 px-3 py-2 text-center text-xs text-white">{embedState === "error" ? "All configured sources were tried. Choose a source to retry." : embedState === "slow" ? "Still waiting. The next source will be tried automatically if playback does not respond." : "Loading video player…"}</p></div>}
           {(vidlink || selected?.kind === "embed") && <a href={activeUrl} target="_blank" rel="noopener noreferrer" className="absolute right-2 top-2 rounded bg-black/75 px-3 py-2 text-xs font-medium text-white underline underline-offset-2">Open player separately</a>}
         </div>
       ) : (
