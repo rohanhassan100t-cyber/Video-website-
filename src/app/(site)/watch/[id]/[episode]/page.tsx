@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import ListButton from "@/components/library/ListButton";
 import Player, { type VideoSource } from "@/components/player/Player";
+import EpisodeSelector from "@/components/player/EpisodeSelector";
 import { createPublicClient } from "@/lib/supabase/public";
 import { getDetail } from "@/lib/anilist/browse";
 import { createClient } from "@/lib/supabase/server";
@@ -137,21 +138,7 @@ export default async function WatchPage({ params }: Props) {
         {anime.description && <p className="line-clamp-3 text-sm leading-6 text-neutral-400">{anime.description}</p>}
       </section>
       {anime.media_type !== "movie" && (
-        <section className="space-y-4">
-          <div className="flex items-end justify-between gap-3"><div><h2 className="text-xl font-bold">Episodes</h2><p className="mt-1 text-xs text-neutral-400">{episodes.length} episodes in catalogue</p></div><span className="rounded-md bg-card px-3 py-2 text-xs font-semibold text-neutral-300">Episode {current.number} of {episodes.length}</span></div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {episodes.map((e) => (
-              <Link key={e.number} href={href(e.number)} aria-current={e.number === current.number ? "page" : undefined} className={`group overflow-hidden rounded-xl border transition-colors ${e.number === current.number ? "border-brand bg-brand/10" : "border-white/10 bg-card hover:border-white/30"}`}>
-                <div className="relative aspect-video overflow-hidden bg-neutral-900">
-                  {e.thumbnail_url ? <img src={e.thumbnail_url} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" /> : <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-neutral-800 to-neutral-950"><span className="text-3xl font-black text-white/20">{String(e.number).padStart(2, "0")}</span></div>}
-                  <span className="absolute left-2 top-2 rounded bg-black/75 px-2 py-1 text-[10px] font-bold tracking-wide text-white">EP {String(e.number).padStart(2, "0")}</span>
-                  {e.number === current.number && <span className="absolute bottom-2 right-2 rounded bg-brand px-2 py-1 text-[10px] font-bold text-white">NOW PLAYING</span>}
-                </div>
-                <div className="space-y-1 p-3"><p className="line-clamp-1 text-sm font-semibold">{e.title ?? `Episode ${e.number}`}</p><p className="text-xs text-neutral-500">Episode {e.number}</p></div>
-              </Link>
-            ))}
-          </div>
-        </section>
+        <EpisodeSelector episodes={episodes} currentNumber={current.number} href={href} />
       )}
     </main>
   );
