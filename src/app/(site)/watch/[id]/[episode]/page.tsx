@@ -10,7 +10,14 @@ import { createClient } from "@/lib/supabase/server";
 
 type Props = { params: Promise<{ id: string; episode: string }> };
 type EpisodeRow = { id: number; number: number; title: string | null; video_url: string; subtitles: unknown };
-type GlobalSlot = { id: number; label: string; url: string; enabled: boolean };\nconst defaultGlobalSlots: GlobalSlot[] = [\n  { id: 1, label: "VidLink", url: "https://vidlink.pro/anime/{malId}/{episode}/{type}?fallback=true&autoplay=false", enabled: true },\n  { id: 2, label: "Anime Source 2", url: "", enabled: false },\n  { id: 3, label: "Anime Source 3", url: "", enabled: false },\n  { id: 4, label: "Anime Source 4", url: "", enabled: false },\n  { id: 5, label: "Anime Source 5", url: "", enabled: false },\n];
+type GlobalSlot = { id: number; label: string; url: string; enabled: boolean };
+const defaultGlobalSlots: GlobalSlot[] = [
+  { id: 1, label: "VidLink", url: "https://vidlink.pro/anime/{malId}/{episode}/{type}?fallback=true&autoplay=false", enabled: true },
+  { id: 2, label: "Anime Source 2", url: "", enabled: false },
+  { id: 3, label: "Anime Source 3", url: "", enabled: false },
+  { id: 4, label: "Anime Source 4", url: "", enabled: false },
+  { id: 5, label: "Anime Source 5", url: "", enabled: false },
+];
 
 const load = cache(async (id: string, episode: string) => {
   if (!/^\d{1,9}$/.test(id) || !/^\d{1,5}$/.test(episode)) notFound();
@@ -57,7 +64,8 @@ const load = cache(async (id: string, episode: string) => {
     sources.push(...((result.data ?? []) as VideoSource[]));
   }
 
-  const savedSlots = (globalRow?.value?.slots ?? []) as GlobalSlot[];\n  const slots = savedSlots.length ? savedSlots : defaultGlobalSlots;
+  const savedSlots = (globalRow?.value?.slots ?? []) as GlobalSlot[];
+  const slots = savedSlots.length ? savedSlots : defaultGlobalSlots;
   if (detail?.idMal) {
     for (const slot of slots) {
       if (!slot.enabled || !slot.url) continue;
