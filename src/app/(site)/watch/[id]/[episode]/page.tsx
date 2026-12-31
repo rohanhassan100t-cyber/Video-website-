@@ -31,7 +31,7 @@ const load = cache(async (id: string, episode: string) => {
   if (byLocalId.error || byAniListId.error) throw new Error("Database error");
   const anime = byLocalId.data ?? byAniListId.data;
   const anilistId = anime?.anilist_id ?? (!anime ? numericId : null);
-  const detail = anilistId ? await getDetail(Number(anilistId)).catch(() => null) : null;
+  const detail = anilistId && anime?.media_type !== "movie" && anime?.media_type !== "series" ? await getDetail(Number(anilistId)).catch(() => null) : null;
   if (!anime && !detail) notFound();
 
   const localId = anime?.id ?? null;
@@ -40,7 +40,8 @@ const load = cache(async (id: string, episode: string) => {
     : { data: [], error: null };
   if (episodeResult.error) throw new Error("Database error");
   const savedEpisodes = (episodeResult.data ?? []) as EpisodeRow[];
-  const total = Math.min(Math.max(Number(anime?.total_episodes) || Number(detail?.episodes) || 0, ...savedEpisodes.map((e) => e.number), 1), 500);
+  const isMovie = anime?.media_type === "movie";
+  const total = isMovie ? 1 : Math.min(Math.max(Number(anime?.total_episodes) || Number(detail?.episodes) || 0, ...savedEpisodes.map((e) => e.number), 1), 500);
   const episodes: EpisodeRow[] = Array.from({ length: total }, (_, i) => {
     const number = i + 1;
     return savedEpisodes.find((e) => e.number === number) ?? { id: -number, number, title: null, video_url: "", subtitles: [] };
@@ -60,12 +61,13 @@ const load = cache(async (id: string, episode: string) => {
   const canUsePrivateSources = modeRow?.value?.enabled === true || isAdmin === true;
   const sources: VideoSource[] = [];
 
-  // VidLink uses TMDB IDs for movies and TV, while anime uses MAL IDs.
   if (anime?.tmdb_id && anime.media_type === "movie") {
-    sources.push({ id: 100, label: "VidLink Movie", video_url: `https://vidlink.pro/movie/${anime.tmdb_id}` });
+    sources.push({ id: 100, label: "VidLink Movies", video_url: `https://vidlink.pro/movie/${anime.tmdb_id}`, kind: "embed" });
+    sources.push({ id: 110, label: "VidFast Movies", video_url: `https://vidfast.vc/movie/${anime.tmdb_id}`, kind: "embed" });
   } else if (anime?.tmdb_id && anime.media_type === "series") {
     const season = Math.max(1, Number(anime.season_number) || 1);
-    sources.push({ id: 101, label: `VidLink TV (Season ${season})`, video_url: `https://vidlink.pro/tv/${anime.tmdb_id}/${season}/${current.number}` });
+    sources.push({ id: 101, label: `VidLink TV Series (Season ${season})`, video_url: `https://vidlink.pro/tv/${anime.tmdb_id}/${season}/${current.number}`, kind: "embed" });
+    sources.push({ id: 111, label: `VidFast TV Series (Season ${season})`, video_url: `https://vidfast.vc/tv/${anime.tmdb_id}/${season}/${current.number}`, kind: "embed" });
   }
 
   if (current.id > 0 && canUsePrivateSources) {
@@ -81,17 +83,13 @@ const load = cache(async (id: string, episode: string) => {
       if (!slot.enabled || !slot.url) continue;
       for (const kind of ["sub", "dub"]) {
         const videoUrl = slot.url.replaceAll("{malId}", String(detail.idMal)).replaceAll("{episode}", String(current.number)).replaceAll("{type}", kind);
-        sources.push({ id: 2000 + slot.id * 2 + (kind === "dub" ? 1 : 0), label: `${slot.label} (${kind === "sub" ? "Sub" : "Dub"})`, video_url: videoUrl });
+        sources.push({ id: 2000 + slot.id * 2 + (kind === "dub" ? 1 : 0), label: `${slot.label} (${kind === "sub" ? "Sub" : "Dub"})`, video_url: videoUrl, kind: "embed" });
       }
     }
   }
   if (detail?.idMal && !sources.some((source) => source.video_url.includes(`/anime/${detail.idMal}/${current.number}/`))) {
     for (const kind of ["sub", "dub"]) {
-      sources.push({
-        id: kind === "sub" ? 2098 : 2099,
-        label: `VidLink default (${kind === "sub" ? "Sub" : "Dub"})`,
-        video_url: `https://vidlink.pro/anime/${detail.idMal}/${current.number}/${kind}?fallback=true&autoplay=false`,
-      });
+      sources.push({ id: kind === "sub" ? 2098 : 2099, label: `VidLink default (${kind === "sub" ? "Sub" : "Dub"})`, video_url: `https://vidlink.pro/anime/${detail.idMal}/${current.number}/${kind}?fallback=true&autoplay=false`, kind: "embed" });
     }
   }
   const apiProviders = (apiRow?.value?.providers ?? []) as VideoApiProvider[];
@@ -116,7 +114,7 @@ export default async function WatchPage({ params }: Props) {
   const previous = episodes[index - 1];
   const next = episodes[index + 1];
   const href = (n: number) => `/watch/${id}/${n}`;
-  const note = `Episode ${current.number}`;
+  const note = anime.media_type === "movie" ? "Movie" : `Episode ${current.number}`;
 
   return (
     <main className="grid gap-4 pt-16 lg:grid-cols-[1fr_20rem] lg:px-6">
@@ -133,7 +131,7 @@ export default async function WatchPage({ params }: Props) {
           <p className="text-sm text-neutral-300">{anime.description}</p>
         </div>
       </div>
-      <aside className="px-4 lg:px-0">
+      {anime.media_type !== "movie" && <aside className="px-4 lg:px-0">
         <h2 className="mb-2 font-bold">Episodes</h2>
         <ul className="max-h-96 space-y-2 overflow-y-auto">
           {episodes.map((e) => (
@@ -145,7 +143,7 @@ export default async function WatchPage({ params }: Props) {
             </li>
           ))}
         </ul>
-      </aside>
+      </aside>}
     </main>
   );
 }
