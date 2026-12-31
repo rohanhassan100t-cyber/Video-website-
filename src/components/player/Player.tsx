@@ -21,15 +21,22 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
   const [selectedId, setSelectedId] = useState(allSources[0]?.id ?? 0);
   const [embedState, setEmbedState] = useState<"loading" | "ready" | "slow" | "error">("loading");
   const [sourceConfirmed, setSourceConfirmed] = useState(false);
-  const selected = allSources.find((source) => source.id === selectedId) ?? allSources[0];
+  const [audioType, setAudioType] = useState<"sub" | "dub">("sub");
+  const languageSources = allSources.filter((source) => /\((Sub|Dub)\)$/i.test(source.label));
+  const visibleSources = languageSources.length ? languageSources.filter((source) => source.label.toLowerCase().endsWith("(" + audioType + ")")) : allSources;
+  const selected = visibleSources.find((source) => source.id === selectedId) ?? visibleSources[0] ?? allSources.find((source) => source.id === selectedId) ?? allSources[0];
   const activeUrl = selected?.video_url ?? "";
   const youtube = youtubeId(activeUrl);
   const vidlink = activeUrl.startsWith("https://vidlink.pro/");
   const isEmbed = selected?.kind === "embed" || Boolean(youtube) || vidlink;
 
   useEffect(() => {
-    if (!allSources.some((source) => source.id === selectedId)) setSelectedId(allSources[0]?.id ?? 0);
-  }, [allSources, selectedId]);
+    if (!visibleSources.some((source) => source.id === selectedId)) {
+      attemptedSources.current.clear();
+      setSourceConfirmed(false);
+      setSelectedId(visibleSources[0]?.id ?? allSources[0]?.id ?? 0);
+    }
+  }, [allSources, selectedId, visibleSources]);
 
   useEffect(() => {
     if (!isEmbed || !activeUrl || !selected || sourceConfirmed) return;
@@ -44,7 +51,8 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
     // Use a conservative timeout to try the next configured source automatically.
     const fallbackTimer = window.setTimeout(() => {
       const currentIndex = allSources.findIndex((source) => source.id === selected.id);
-      const nextSource = allSources.slice(currentIndex + 1).find((source) => !attemptedSources.current.has(source.id));
+      const currentVisibleIndex = visibleSources.findIndex((source) => source.id === selected.id);
+      const nextSource = visibleSources.slice(currentVisibleIndex + 1).find((source) => !attemptedSources.current.has(source.id));
       if (nextSource) {
         setSelectedId(nextSource.id);
       } else {
@@ -56,7 +64,7 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
       window.clearTimeout(slowTimer);
       window.clearTimeout(fallbackTimer);
     };
-  }, [activeUrl, allSources, isEmbed, selected, sourceConfirmed]);
+  }, [activeUrl, allSources, isEmbed, selected, sourceConfirmed, visibleSources]);
 
   function countView() {
     if (viewed.current || episodeId < 1) return;
@@ -109,14 +117,12 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
 
   return (
     <section className="space-y-2">
-      {allSources.length > 1 && (
-        <div className="flex flex-wrap items-center gap-2 px-1">
-          <label htmlFor="video-source" className="text-sm text-neutral-400">Video source</label>
-          <select id="video-source" value={selectedId} onChange={(event) => { attemptedSources.current.clear(); setSourceConfirmed(false); setSelectedId(Number(event.target.value)); }} className="max-w-full rounded bg-card px-3 py-2 text-sm">
-            {allSources.map((source) => <option key={source.id} value={source.id}>{source.label}</option>)}
-          </select>
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-2 px-1">
+        {languageSources.length > 0 && <select aria-label="Audio language" value={audioType} onChange={(event) => { const value = event.target.value as "sub" | "dub"; setAudioType(value); attemptedSources.current.clear(); setSourceConfirmed(false); const next = languageSources.find((source) => source.label.toLowerCase().endsWith("(" + value + ")")); if (next) setSelectedId(next.id); }} className="rounded bg-card px-3 py-2 text-sm"><option value="sub">Sub</option><option value="dub">Dub</option></select>}
+        {visibleSources.length > 1 && <select aria-label="Server" value={selected?.id ?? 0} onChange={(event) => { attemptedSources.current.clear(); setSourceConfirmed(false); setSelectedId(Number(event.target.value)); }} className="max-w-full rounded bg-card px-3 py-2 text-sm">
+          {visibleSources.map((source, index) => <option key={source.id} value={source.id}>Server {index + 1}</option>)}
+        </select>}
+      </div>
       {!activeUrl ? (
         <div className="flex aspect-video w-full items-center justify-center bg-black px-5 text-center">
           <div><p className="font-semibold text-white">Video not available</p><p className="mt-2 text-sm text-neutral-400">This title is listed, but no playable video source is currently available.</p></div>
