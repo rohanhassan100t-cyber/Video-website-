@@ -62,6 +62,19 @@ const load = cache(async (id: string, episode: string) => {
   const canUsePrivateSources = modeRow?.value?.enabled === true || isAdmin === true;
   const sources: VideoSource[] = [];
 
+  // Prefer the documented Kuroko AniList embed first. It accepts AniList IDs
+  // directly, avoiding a dependency on MAL-ID availability for every title.
+  if (detail?.id) {
+    for (const kind of ["sub", "dub"] as const) {
+      sources.push({
+        id: kind === "sub" ? 1900 : 1901,
+        label: `Kuroko (${kind === "sub" ? "Sub" : "Dub"})`,
+        video_url: `https://kuroko.cc/embed/ani/${detail.id}/${current.number}/${kind}?server=1`,
+        kind: "embed",
+      });
+    }
+  }
+
   if (anime?.tmdb_id && anime.media_type === "movie") {
     sources.push({ id: 100, label: "VidLink Movies", video_url: `https://vidlink.pro/movie/${anime.tmdb_id}`, kind: "embed" });
     sources.push({ id: 110, label: "VidFast Movies", video_url: `https://vidfast.vc/movie/${anime.tmdb_id}`, kind: "embed" });
