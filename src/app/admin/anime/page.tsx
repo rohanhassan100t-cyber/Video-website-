@@ -30,7 +30,7 @@ export default async function AdminAnimePage({ searchParams }: { searchParams: P
         <h2 className="text-lg font-bold tracking-tight text-white">{item ? "Edit title" : "Add title"}</h2>
         <input type="hidden" name="id" value={item?.id ?? ""} />
         {field("title", "Title")}
-        <select name="media_type" aria-label="Type" defaultValue={item?.media_type ?? "anime"} className={input}>
+        <label className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#0b1120] px-4 py-3 text-sm text-slate-200">\n          <input type="checkbox" name="fan_dub" value="true" defaultChecked={item?.fan_dub === true} className="size-4 accent-rose-500" />\n          Show this title in Fan Dub category\n        </label>\n        <select name="media_type" aria-label="Type" defaultValue={item?.media_type ?? "anime"} className={input}>
           <option value="anime">Anime</option>
           <option value="movie">Movie</option>
           <option value="series">Series</option>
