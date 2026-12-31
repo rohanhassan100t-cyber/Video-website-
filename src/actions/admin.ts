@@ -276,12 +276,37 @@ export async function bulkSaveBlakiteSources(form: FormData) {
   const lines = String(form.get("lines") ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
   const path = `/admin/blakite?anime=${animeId}`;
   if (!Number.isInteger(animeId) || animeId < 1 || !contentId) done(path, "Select a title and enter the Blakite Content ID");
-  const parsed = lines.map((line) => {
-    const [episode_number, season_number, provider_episode_number, embed_url, stream_url, download_url] = line.split("|").map((part) => part.trim());
-    return bulkBlakiteLineSchema.safeParse({ episode_number, season_number: season_number || "1", provider_episode_number: provider_episode_number || episode_number, embed_url: embed_url || "", stream_url: stream_url || "", download_url: download_url || "" });
+  const parsed = lines.map((line, index) => {
+    const parts = line.split("|").map((part) => part.trim());
+    let episode_number: string | undefined;
+    let season_number = "1";
+    let provider_episode_number: string | undefined;
+    let embed_url = "";
+    let stream_url = "";
+    let download_url = "";
+
+    // Short format: episode | embed URL | stream URL | download URL
+    if (parts.length === 4) {
+      [episode_number, embed_url, stream_url, download_url] = parts;
+      provider_episode_number = episode_number;
+    // Full format: episode | season | provider episode | embed URL | stream URL | download URL
+    } else if (parts.length >= 6) {
+      [episode_number, season_number, provider_episode_number, embed_url, stream_url, download_url] = parts;
+    } else {
+      return bulkBlakiteLineSchema.safeParse({});
+    }
+
+    return bulkBlakiteLineSchema.safeParse({
+      episode_number,
+      season_number,
+      provider_episode_number: provider_episode_number || episode_number,
+      embed_url: embed_url || "",
+      stream_url: stream_url || "",
+      download_url: download_url || "",
+    });
   });
   const bad = parsed.findIndex((result) => !result.success);
-  if (!parsed.length || bad >= 0) done(path, `Bulk format error on line ${bad + 1}. Use: episode | season | provider episode | embed URL | stream URL | download URL`);
+  if (!parsed.length || bad >= 0) done(path, `Bulk format error on line ${bad + 1}. Use either: episode | embed URL | stream URL | download URL, or episode | season | provider episode | embed URL | stream URL | download URL`);
   const { data: episodes, error: episodeError } = await db.from("episodes").select("id,number").eq("anime_id", animeId);
   if (episodeError) done(path, episodeError.message);
   const episodeMap = new Map((episodes ?? []).map((episode) => [Number(episode.number), episode.id]));
