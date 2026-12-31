@@ -77,7 +77,7 @@ const load = cache(async (id: string, episode: string) => {
   }
 
   const savedSlots = (globalRow?.value?.slots ?? []) as GlobalSlot[];
-  const slots = defaultGlobalSlots.map((fallback) => savedSlots.find((slot) => slot.id === fallback.id) ?? fallback);
+  const slots = defaultGlobalSlots.map((fallback) => (() => { const saved = savedSlots.find((slot) => slot.id === fallback.id); return saved?.url?.trim() ? saved : fallback; })());
   if (detail?.idMal) {
     for (const slot of slots) {
       if (!slot.enabled || !slot.url) continue;
