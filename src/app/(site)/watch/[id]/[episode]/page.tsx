@@ -58,7 +58,15 @@ const load = cache(async (id: string, episode: string) => {
   const { data: userData } = await authClient.auth.getUser();
   const { data: isAdmin } = userData.user ? await authClient.rpc("is_admin") : { data: false };
   const canUsePrivateSources = modeRow?.value?.enabled === true || isAdmin === true;
-  const sources: VideoSource[] = [];\n\n  // VidLink uses TMDB IDs for movies and TV, while anime uses MAL IDs.\n  if (anime?.tmdb_id && anime.media_type === "movie") {\n    sources.push({ id: 100, label: "VidLink Movie", video_url: `https://vidlink.pro/movie/${anime.tmdb_id}` });\n  } else if (anime?.tmdb_id && anime.media_type === "series") {\n    const season = Math.max(1, Number(anime.season_number) || 1);\n    sources.push({ id: 101, label: `VidLink TV (Season ${season})`, video_url: `https://vidlink.pro/tv/${anime.tmdb_id}/${season}/${current.number}` });\n  }
+  const sources: VideoSource[] = [];
+
+  // VidLink uses TMDB IDs for movies and TV, while anime uses MAL IDs.
+  if (anime?.tmdb_id && anime.media_type === "movie") {
+    sources.push({ id: 100, label: "VidLink Movie", video_url: `https://vidlink.pro/movie/${anime.tmdb_id}` });
+  } else if (anime?.tmdb_id && anime.media_type === "series") {
+    const season = Math.max(1, Number(anime.season_number) || 1);
+    sources.push({ id: 101, label: `VidLink TV (Season ${season})`, video_url: `https://vidlink.pro/tv/${anime.tmdb_id}/${season}/${current.number}` });
+  }
 
   if (current.id > 0 && canUsePrivateSources) {
     const result = await authClient.from("episode_video_sources").select("id,label,video_url").eq("episode_id", current.id).eq("is_active", true).order("sort_order");
