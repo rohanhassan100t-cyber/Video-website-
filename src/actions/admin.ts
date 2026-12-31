@@ -15,6 +15,7 @@ const optionalInt = z.union([z.literal("").transform(() => null), z.coerce.numbe
 const animeSchema = z.object({
   title: z.string().trim().min(1),
   media_type: z.enum(["anime", "movie", "series"]),
+  fan_dub: z.enum(["true", "false"]).transform((v) => v === "true"),
   description: optionalText,
   cover_url: optionalLink,
   banner_url: optionalLink,
