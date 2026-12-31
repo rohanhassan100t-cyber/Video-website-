@@ -8,6 +8,7 @@ const nav = [
   { href: "/admin/anime", label: "Anime Library", detail: "Manage anime" },
   { href: "/admin/episodes", label: "Episodes", detail: "Episodes & individual sources" },
   { href: "/admin/sources", label: "Five Sources", detail: "Global video players" },
+  { href: "/admin/api-providers", label: "API Providers", detail: "Connect anime video APIs" },
 ];
 
 export default function AdminNav() {
