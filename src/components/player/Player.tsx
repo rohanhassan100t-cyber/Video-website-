@@ -20,6 +20,7 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
   ], [url, sources]);
   const [selectedId, setSelectedId] = useState(allSources[0]?.id ?? 0);
   const [embedState, setEmbedState] = useState<"loading" | "ready" | "slow" | "error">("loading");
+  const [sourceConfirmed, setSourceConfirmed] = useState(false);
   const selected = allSources.find((source) => source.id === selectedId) ?? allSources[0];
   const activeUrl = selected?.video_url ?? "";
   const youtube = youtubeId(activeUrl);
@@ -31,7 +32,7 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
   }, [allSources, selectedId]);
 
   useEffect(() => {
-    if (!isEmbed || !activeUrl || !selected) return;
+    if (!isEmbed || !activeUrl || !selected || sourceConfirmed) return;
     attemptedSources.current.add(selected.id);
     setEmbedState("loading");
 
@@ -55,7 +56,7 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
       window.clearTimeout(slowTimer);
       window.clearTimeout(fallbackTimer);
     };
-  }, [activeUrl, allSources, isEmbed, selected]);
+  }, [activeUrl, allSources, isEmbed, selected, sourceConfirmed]);
 
   function countView() {
     if (viewed.current || episodeId < 1) return;
@@ -111,7 +112,7 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
       {allSources.length > 1 && (
         <div className="flex flex-wrap items-center gap-2 px-1">
           <label htmlFor="video-source" className="text-sm text-neutral-400">Video source</label>
-          <select id="video-source" value={selectedId} onChange={(event) => { attemptedSources.current.clear(); setSelectedId(Number(event.target.value)); }} className="max-w-full rounded bg-card px-3 py-2 text-sm">
+          <select id="video-source" value={selectedId} onChange={(event) => { attemptedSources.current.clear(); setSourceConfirmed(false); setSelectedId(Number(event.target.value)); }} className="max-w-full rounded bg-card px-3 py-2 text-sm">
             {allSources.map((source) => <option key={source.id} value={source.id}>{source.label}</option>)}
           </select>
         </div>
@@ -123,7 +124,8 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
       ) : isEmbed ? (
         <div className="relative aspect-video w-full overflow-hidden bg-black">
           <iframe key={activeUrl} src={vidlink || selected?.kind === "embed" ? activeUrl : `https://www.youtube-nocookie.com/embed/${youtube}`} title={`${entry.title} video player`} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen loading="eager" onLoad={() => { countView(); }} onError={() => setEmbedState("slow")} referrerPolicy="strict-origin-when-cross-origin" className="absolute inset-0 h-full w-full border-0 bg-black" />
-          {embedState !== "ready" && <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center p-3"><p className="rounded bg-black/80 px-3 py-2 text-center text-xs text-white">{embedState === "error" ? "All configured sources were tried. Choose a source to retry." : embedState === "slow" ? "Still waiting. The next source will be tried automatically if playback does not respond." : "Loading video player…"}</p></div>}
+          {!sourceConfirmed && embedState !== "error" && <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 p-3"><p className="rounded bg-black/80 px-3 py-2 text-center text-xs text-white">{embedState === "slow" ? "Still waiting. Trying the next source automatically in a moment." : "If playback starts, tap the button to keep this source."}</p><button type="button" onClick={() => { setSourceConfirmed(true); setEmbedState("ready"); }} className="rounded bg-emerald-600 px-3 py-2 text-xs font-semibold text-white">Video is playing — keep this source</button></div>}
+          {embedState === "error" && <div className="absolute inset-x-0 bottom-0 p-3"><p className="rounded bg-black/80 px-3 py-2 text-center text-xs text-white">All configured sources were tried. Choose a source to retry.</p></div>}
           {(vidlink || selected?.kind === "embed") && <a href={activeUrl} target="_blank" rel="noopener noreferrer" className="absolute right-2 top-2 rounded bg-black/75 px-3 py-2 text-xs font-medium text-white underline underline-offset-2">Open player separately</a>}
         </div>
       ) : (
