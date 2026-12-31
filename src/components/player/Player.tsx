@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { PROGRESS_KEY, read, saveProgress, type Progress, type Saved } from "@/lib/library";
 
 type Subtitle = { label: string; lang: string; url: string };
-export type VideoSource = { id: number; label: string; video_url: string };
+export type VideoSource = { id: number; label: string; video_url: string; kind?: "embed" | "file" };
 type Props = { episodeId: number; url: string; sources?: VideoSource[]; subtitles: Subtitle[]; entry: Saved & { key: string } };
 
 const youtubeId = (url: string) => url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([\w-]{11})/)?.[1];
@@ -22,6 +22,7 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
   const activeUrl = selected?.video_url ?? "";
   const youtube = youtubeId(activeUrl);
   const vidlink = activeUrl.startsWith("https://vidlink.pro/");
+  const isEmbed = selected?.kind === "embed" || Boolean(youtube) || vidlink;
 
   useEffect(() => {
     if (!allSources.some((source) => source.id === selectedId)) setSelectedId(allSources[0]?.id ?? 0);
@@ -35,7 +36,7 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !activeUrl || youtube || !activeUrl.includes(".m3u8")) return;
+    if (!video || !activeUrl || isEmbed || !activeUrl.includes(".m3u8")) return;
     let destroy = () => {};
     let cancelled = false;
     import("hls.js").then(({ default: Hls }) => {
@@ -53,7 +54,7 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
       cancelled = true;
       destroy();
     };
-  }, [activeUrl, youtube]);
+  }, [activeUrl, youtube, isEmbed]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -90,7 +91,7 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
         <div className="flex aspect-video w-full items-center justify-center bg-black px-5 text-center">
           <div><p className="font-semibold text-white">Video not available</p><p className="mt-2 text-sm text-neutral-400">This episode is listed, but no playable video source is currently available.</p></div>
         </div>
-      ) : youtube || vidlink ? (
+      ) : isEmbed ? (
         <iframe key={activeUrl} src={vidlink ? activeUrl : `https://www.youtube-nocookie.com/embed/${youtube}`} title={entry.title} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen onLoad={countView} referrerPolicy="origin" className="aspect-video w-full bg-black" />
       ) : (
         <video
