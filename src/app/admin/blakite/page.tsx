@@ -1,4 +1,4 @@
-import { saveBlakiteSource, deleteBlakiteSource } from "@/actions/admin";
+import { saveBlakiteSource, deleteBlakiteSource, bulkSaveBlakiteSources, setBlakiteFanDub } from "@/actions/admin";
 import { requireAdmin } from "@/lib/auth";
 
 const input = "w-full min-w-0 rounded-xl border border-white/10 bg-[#0b1120] px-4 py-3 text-sm text-slate-100 outline-none transition placeholder:text-slate-600 focus:border-red-500/60 focus:ring-2 focus:ring-red-500/10";
@@ -8,9 +8,10 @@ export default async function BlakiteAdminPage({ searchParams }: { searchParams:
   const { anime, msg } = await searchParams;
   const db = await requireAdmin();
   const animeId = Number(anime) || 0;
-  const [{ data: titles }, { data: episodes }] = await Promise.all([
+  const [{ data: titles }, { data: episodes }, { data: selectedTitle }] = await Promise.all([
     db.from("anime").select("id,title").order("title").limit(500),
     db.from("episodes").select("id,number,title").eq("anime_id", animeId).order("number"),
+    db.from("anime").select("fan_dub").eq("id", animeId).maybeSingle(),
   ]);
   const ids = (episodes ?? []).map((e) => e.id);
   const { data: saved } = ids.length
@@ -32,7 +33,25 @@ export default async function BlakiteAdminPage({ searchParams }: { searchParams:
         <button className={button}>Load Episodes</button>
       </form>
       {animeId > 0 && (
-        <section className="space-y-4">
+        <>
+          <section className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-[#101624] p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div><h2 className="font-bold text-white">Fan Dub Category</h2><p className="mt-1 text-xs text-slate-400">Turn this title on to show it in the Fan Dub section of the website.</p></div>
+            <form action={setBlakiteFanDub} className="flex items-center gap-3">
+              <input type="hidden" name="anime_id" value={animeId} />
+              <input type="hidden" name="fan_dub" value={String(selectedTitle?.fan_dub !== true)} />
+              <button className={button}>{selectedTitle?.fan_dub ? "Fan Dub ON — Turn OFF" : "Fan Dub OFF — Turn ON"}</button>
+            </form>
+          </section>
+          <section className="space-y-3 rounded-2xl border border-white/10 bg-[#101624] p-4 sm:p-5">
+            <div><h2 className="font-bold text-white">Bulk Add Episode Links</h2><p className="mt-1 text-xs leading-5 text-slate-400">Paste one episode per line. Format: Episode | Season | Provider Episode | Embed URL | Stream URL | Download URL. Season defaults to 1 and Provider Episode defaults to Episode.</p></div>
+            <form action={bulkSaveBlakiteSources} className="space-y-3">
+              <input type="hidden" name="anime_id" value={animeId} />
+              <label className="block space-y-1 text-xs text-slate-400">Blakite Content ID<input name="content_id" required defaultValue={(saved ?? []).find((s) => s.content_id)?.content_id ?? ""} placeholder="0223564" className={input} /></label>
+              <textarea name="lines" required rows={7} className={input} placeholder={"1 | 1 | 1 | https://blakiteapi.xyz/embed/0223564/1-1 | https://blakiteapi.xyz/stream/0223564/1-1 | https://blakiteapi.xyz/download/0223564/1-1\n2 | 1 | 2 | https://blakiteapi.xyz/embed/0223564/1-2 | https://blakiteapi.xyz/stream/0223564/1-2 | https://blakiteapi.xyz/download/0223564/1-2"} />
+              <button className={button}>Save All Episode Links</button>
+            </form>
+          </section>
+          <section className="space-y-4">
           {(episodes ?? []).length === 0 && <p className="rounded-xl border border-white/10 bg-[#101624] p-5 text-sm text-slate-400">No saved episodes for this title yet. Add episodes from the Episodes page first.</p>}
           {(episodes ?? []).map((episode) => {
             const link = (saved ?? []).find((s) => s.episode_id === episode.id);
@@ -64,7 +83,8 @@ export default async function BlakiteAdminPage({ searchParams }: { searchParams:
               </article>
             );
           })}
-        </section>
+          </section>
+        </>
       )}
     </main>
   );
