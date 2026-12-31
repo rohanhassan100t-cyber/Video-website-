@@ -1,8 +1,8 @@
 import { saveVideoApiProviders } from "@/actions/admin";
 import { requireAdmin } from "@/lib/auth";
 
-type Provider = { id: number; name: string; endpoint: string; videoPath: string; labelPath: string; enabled: boolean };
-const defaults: Provider[] = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, name: i === 0 ? "My Anime API" : `API Provider ${i + 1}`, endpoint: i === 0 ? "https://video-api.rafinmaishal.workers.dev/" : "", videoPath: "", labelPath: "", enabled: false }));
+type Provider = { id: number; name: string; endpoint: string; videoPath: string; labelPath: string; mode: "embed" | "file"; enabled: boolean };
+const defaults: Provider[] = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, name: i === 0 ? "My Anime API" : `API Provider ${i + 1}`, endpoint: i === 0 ? "https://video-api.rafinmaishal.workers.dev/" : "", videoPath: "", labelPath: "", mode: "embed", enabled: false }));
 const input = "w-full rounded-xl border border-white/10 bg-[#0b1120] px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-red-500/60";
 
 export default async function ApiProvidersPage({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
@@ -27,7 +27,8 @@ export default async function ApiProvidersPage({ searchParams }: { searchParams:
             <label className="block space-y-1 text-xs text-slate-400">API endpoint URL<input className={input} name={`api_${id}_endpoint`} type="url" defaultValue={p.endpoint} placeholder="https://api.example.com/watch?mal={malId}&episode={episode}&type={type}"/></label>
             <label className="block space-y-1 text-xs text-slate-400">Video URL JSON path<input className={input} name={`api_${id}_video_path`} defaultValue={p.videoPath} placeholder="data.sources.0.url"/></label>
             <label className="block space-y-1 text-xs text-slate-400">Optional source label JSON path<input className={input} name={`api_${id}_label_path`} defaultValue={p.labelPath} placeholder="data.sources.0.name"/></label>
-            <p className="text-xs leading-5 text-slate-500">URL placeholders: {"{anilistId}"}, {"{malId}"}, {"{episode}"}, {"{type}"} (sub/dub). HTTPS JSON API only. No API secret/key field is stored here.</p>
+            <label className="block space-y-1 text-xs text-slate-400">Returned URL type<select className={input} name={`api_${id}_mode`} defaultValue={p.mode ?? "embed"}><option value="embed">Embedded player URL</option><option value="file">Direct MP4 / HLS video URL</option></select></label>
+            <p className="text-xs leading-5 text-slate-500">URL placeholders: {"{anilistId}"}, {"{malId}"}, {"{episode}"}, {"{type}"} (sub/dub). HTTPS JSON API only. Embed mode opens a player frame; file mode plays a direct MP4/HLS URL. No API secret/key field is stored here.</p>
           </section>;
         })}
         <button className="rounded-xl bg-red-600 px-5 py-3 text-sm font-bold text-white hover:bg-red-500">Save API providers</button>
