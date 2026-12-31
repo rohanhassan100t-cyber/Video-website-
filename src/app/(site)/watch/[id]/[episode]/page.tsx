@@ -82,7 +82,13 @@ const load = cache(async (id: string, episode: string) => {
     for (const slot of slots) {
       if (!slot.enabled || !slot.url) continue;
       for (const kind of ["sub", "dub"]) {
-        const videoUrl = slot.url.replaceAll("{malId}", String(detail.idMal)).replaceAll("{anilistId}", String(detail.id)).replaceAll("{episode}", String(current.number)).replaceAll("{type}", kind);
+        let videoUrl = slot.url.replaceAll("{malId}", String(detail.idMal)).replaceAll("{anilistId}", String(detail.id)).replaceAll("{episode}", String(current.number)).replaceAll("{type}", kind);
+        if (slot.id === 1 || slot.id === 2) {
+          const fallbackUrl = `https://kuroko.cc/embed/ani/${detail.id}/${current.number}/${kind}?server=1`;
+          const playerUrl = new URL(videoUrl);
+          playerUrl.searchParams.set("fallback_url", fallbackUrl);
+          videoUrl = playerUrl.toString();
+        }
         sources.push({ id: 2000 + slot.id * 2 + (kind === "dub" ? 1 : 0), label: `${slot.label} (${kind === "sub" ? "Sub" : "Dub"})`, video_url: videoUrl, kind: "embed" });
       }
     }
