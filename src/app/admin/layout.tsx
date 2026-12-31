@@ -1,12 +1,6 @@
 import Link from "next/link";
+import AdminNav from "@/app/admin/AdminNav";
 import { requireAdmin } from "@/lib/auth";
-
-const nav = [
-  { href: "/admin", label: "Overview", short: "Dashboard" },
-  { href: "/admin/anime", label: "Anime Library", short: "Anime" },
-  { href: "/admin/episodes", label: "Episodes & Sources", short: "Episodes" },
-  { href: "/admin/sources", label: "Global Video Sources", short: "5 Sources" },
-];
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   await requireAdmin();
@@ -17,14 +11,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <div className="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-red-500 to-rose-700 text-lg font-black shadow-lg shadow-red-950/40">V</div>
           <div><p className="text-base font-bold tracking-wide">VidBinge</p><p className="text-xs text-slate-500">CONTROL CENTER</p></div>
         </div>
-        <div className="px-5 pb-2 pt-3 text-[10px] font-bold uppercase tracking-[.2em] text-slate-500">Workspace</div>
-        <nav aria-label="Admin" className="flex gap-2 overflow-x-auto px-3 pb-4 lg:flex-col">
-          {nav.map((item) => (
-            <Link key={item.href} href={item.href} className="whitespace-nowrap rounded-xl border border-white/5 bg-white/[.03] px-4 py-3 text-sm font-medium text-slate-300 transition hover:border-red-500/30 hover:bg-red-500/10 hover:text-white">
-              <span className="lg:hidden">{item.short}</span><span className="hidden lg:inline">{item.label}</span>
-            </Link>
-          ))}
-        </nav>
+        <div className="px-5 pb-3 pt-2 text-[10px] font-bold uppercase tracking-[.2em] text-slate-500">Admin menu</div>
+        <AdminNav />
         <div className="mt-auto hidden p-4 lg:block">
           <div className="rounded-2xl border border-white/10 bg-white/[.035] p-4">
             <p className="text-sm font-semibold">Admin workspace</p>
