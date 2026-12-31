@@ -7,6 +7,7 @@ import Player, { type VideoSource } from "@/components/player/Player";
 import { createPublicClient } from "@/lib/supabase/public";
 import { getDetail } from "@/lib/anilist/browse";
 import { createClient } from "@/lib/supabase/server";
+import { resolveVideoApiSources, type VideoApiProvider } from "@/lib/video-api";
 
 type Props = { params: Promise<{ id: string; episode: string }> };
 type EpisodeRow = { id: number; number: number; title: string | null; video_url: string; subtitles: unknown };
@@ -48,9 +49,10 @@ const load = cache(async (id: string, episode: string) => {
   if (index < 0) notFound();
   const current = episodes[index];
 
-  const [{ data: modeRow }, { data: globalRow }, authClient] = await Promise.all([
+  const [{ data: modeRow }, { data: globalRow }, { data: apiRow }, authClient] = await Promise.all([
     db.from("site_settings").select("value").eq("key", "personal_video_mode").maybeSingle(),
     db.from("site_settings").select("value").eq("key", "global_video_sources").maybeSingle(),
+    db.from("site_settings").select("value").eq("key", "video_api_providers").maybeSingle(),
     createClient(),
   ]);
   const { data: userData } = await authClient.auth.getUser();
@@ -74,6 +76,11 @@ const load = cache(async (id: string, episode: string) => {
         sources.push({ id: 2000 + slot.id * 2 + (kind === "dub" ? 1 : 0), label: `${slot.label} (${kind === "sub" ? "Sub" : "Dub"})`, video_url: videoUrl });
       }
     }
+  }
+  const apiProviders = (apiRow?.value?.providers ?? []) as VideoApiProvider[];
+  if (detail) {
+    const apiSources = await resolveVideoApiSources(apiProviders, { anilistId: detail.id, malId: detail.idMal ?? 0, episode: current.number });
+    sources.push(...apiSources);
   }
   const record = anime ?? { id: numericId, title: detail!.title.english ?? detail!.title.romaji, description: detail!.description?.replace(/<[^>]*>/g, "") ?? "", cover_url: detail!.coverImage.extraLarge, anilist_id: detail!.id, total_episodes: detail!.episodes };
   return { anime: record, episodes, index, sources };
