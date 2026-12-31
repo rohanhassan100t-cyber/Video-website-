@@ -17,7 +17,7 @@ export default async function AdminSourcesPage({ searchParams }: { searchParams:
   const db = await requireAdmin();
   const { data } = await db.from("site_settings").select("value").eq("key", "global_video_sources").maybeSingle();
   const savedSlots = (data?.value?.slots ?? []) as Slot[];
-  const slots = defaultSlots.map((fallback) => savedSlots.find((slot) => slot.id === fallback.id) ?? fallback);
+  const slots = defaultSlots.map((fallback) => (() => { const saved = savedSlots.find((slot) => slot.id === fallback.id); return saved?.url?.trim() ? saved : fallback; })());
   return (
     <main className="mx-auto max-w-5xl space-y-6 px-4 py-7 sm:px-7 sm:py-9">
       <div><h1 className="text-2xl font-black text-white">Global video sources</h1><p className="mt-2 text-sm leading-6 text-slate-400">Five editable anime player slots. Only use player links for content you are authorized to stream.</p></div>
