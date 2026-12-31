@@ -114,12 +114,6 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
 
   return (
     <section className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2 px-1">
-        {languageSources.length > 0 && <select aria-label="Audio language" value={audioType} onChange={(event) => { const value = event.target.value as "sub" | "dub"; setAudioType(value); attemptedSources.current.clear(); const next = languageSources.find((source) => source.label.toLowerCase().endsWith("(" + value + ")")); if (next) setSelectedId(next.id); }} className="rounded bg-card px-3 py-2 text-sm"><option value="sub">Sub</option><option value="dub">Dub</option></select>}
-        {visibleSources.length > 1 && <select aria-label="Server" value={selected?.id ?? 0} onChange={(event) => { attemptedSources.current.clear(); setSelectedId(Number(event.target.value)); }} className="max-w-full rounded bg-card px-3 py-2 text-sm">
-          {visibleSources.map((source, index) => <option key={source.id} value={source.id}>Server {index + 1}</option>)}
-        </select>}
-      </div>
       {!activeUrl ? (
         <div className="flex aspect-video w-full items-center justify-center bg-black px-5 text-center">
           <div><p className="font-semibold text-white">Video not available</p><p className="mt-2 text-sm text-neutral-400">This title is listed, but no playable video source is currently available.</p></div>
@@ -135,6 +129,32 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
         <video key={activeUrl} ref={videoRef} src={activeUrl.includes(".m3u8") ? undefined : activeUrl} controls playsInline crossOrigin={subtitles.length ? "anonymous" : undefined} onLoadedMetadata={resume} onPlay={countView} onTimeUpdate={() => save()} onPause={() => save(true)} className="aspect-video w-full bg-black">
           {subtitles.map((subtitle) => <track key={subtitle.url} kind="subtitles" src={subtitle.url} srcLang={subtitle.lang} label={subtitle.label} />)}
         </video>
+      )}
+      {languageSources.length > 0 && (
+        <div className="flex items-center justify-center gap-2 pt-2">
+          <span className="mr-1 text-xs font-medium text-neutral-400">Audio</span>
+          {(["sub", "dub"] as const).map((value) => {
+            const available = languageSources.some((source) => source.label.toLowerCase().endsWith("(" + value + ")"));
+            return (
+              <button
+                key={value}
+                type="button"
+                disabled={!available}
+                aria-pressed={audioType === value}
+                onClick={() => {
+                  setAudioType(value);
+                  attemptedSources.current.clear();
+                  setEmbedState("loading");
+                  const next = languageSources.find((source) => source.label.toLowerCase().endsWith("(" + value + ")"));
+                  if (next) setSelectedId(next.id);
+                }}
+                className={`min-w-20 rounded-full border px-5 py-2 text-sm font-semibold capitalize transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${audioType === value ? "border-brand bg-brand text-white shadow-lg shadow-brand/20" : "border-white/10 bg-card text-neutral-300 hover:border-brand/60"}`}
+              >
+                {value}
+              </button>
+            );
+          })}
+        </div>
       )}
     </section>
   );
