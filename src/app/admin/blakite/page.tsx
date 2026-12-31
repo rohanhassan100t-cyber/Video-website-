@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { saveBlakiteSource, deleteBlakiteSource, bulkSaveBlakiteSources, setBlakiteFanDub } from "@/actions/admin";
+import { saveBlakiteSource, deleteBlakiteSource, bulkSaveBlakiteSources, setBlakiteFanDub, addBlakiteFromSingleUrl } from "@/actions/admin";
 import { requireAdmin } from "@/lib/auth";
 
 const input = "w-full min-w-0 rounded-xl border border-white/10 bg-[#0b1120] px-3 py-2.5 text-sm text-slate-100 outline-none transition placeholder:text-slate-600 focus:border-red-500/60 focus:ring-2 focus:ring-red-500/10";
@@ -33,13 +33,16 @@ export default async function BlakiteAdminPage({ searchParams }: { searchParams:
       </header>
       {msg && <p role="status" className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-3 text-xs text-emerald-200">{msg}</p>}
 
-      <form className="flex flex-col gap-2 rounded-xl border border-white/10 bg-[#101624] p-3 sm:flex-row">
-        <select name="anime" aria-label="Select anime" defaultValue={animeId || ""} required className={input}>
-          <option value="">Select anime / title</option>
-          {titles.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
-        </select>
-        <button className={button}>Load Title</button>
-      </form>
+      <div className="rounded-xl border border-white/10 bg-[#101624] p-3">
+        <p className="mb-2 text-xs leading-5 text-slate-400">How to select: choose the anime title from the list, then press “Load Title”. If the title is missing, add/import it first from Anime Library.</p>
+        <form className="flex flex-col gap-2 sm:flex-row">
+          <select name="anime" aria-label="Select anime" defaultValue={animeId || ""} required className={input}>
+            <option value="">Select anime / title</option>
+            {titles.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+          </select>
+          <button className={button}>Load Title</button>
+        </form>
+      </div>
 
       {animeId > 0 && (
         <>
@@ -54,6 +57,24 @@ export default async function BlakiteAdminPage({ searchParams }: { searchParams:
               <button className={button}>{selectedTitle?.fan_dub ? "Turn OFF" : "Turn ON"}</button>
             </form>
           </section>
+
+          <details className="rounded-xl border border-white/10 bg-[#101624] p-3" open={saved?.length === 0}>
+            <summary className="cursor-pointer list-none text-sm font-bold text-white">＋ Add one episode</summary>
+            <p className="mb-3 mt-2 text-xs leading-5 text-slate-400">Add one episode whenever you want. Paste just one Blakite URL; the panel will create its Embed, Stream and Download links automatically.</p>
+            {(episodes ?? []).length ? (
+              <form action={addBlakiteFromSingleUrl} className="space-y-2">
+                <input type="hidden" name="anime_id" value={animeId} />
+                <select name="episode_id" required defaultValue="" className={input} aria-label="Choose episode">
+                  <option value="">Select episode</option>
+                  {(episodes ?? []).map((episode) => <option key={episode.id} value={episode.id}>Episode {episode.number}{episode.title ? ` — ${episode.title}` : ""}</option>)}
+                </select>
+                <input name="source_url" type="url" required placeholder="Paste one Blakite URL (Embed / Stream / Download)" className={input} />
+                <button className={button}>Add This Episode</button>
+              </form>
+            ) : (
+              <p className="text-xs text-amber-300">No episodes found. First create the episode numbers from Admin Menu → Episodes, then return here.</p>
+            )}
+          </details>
 
           <details className="rounded-xl border border-white/10 bg-[#101624] p-3" open={saved?.length === 0}>
             <summary className="cursor-pointer list-none text-sm font-bold text-white">＋ Add episode links</summary>
