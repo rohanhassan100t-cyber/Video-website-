@@ -14,10 +14,10 @@ type EpisodeRow = { id: number; number: number; title: string | null; video_url:
 type GlobalSlot = { id: number; label: string; url: string; enabled: boolean };
 const defaultGlobalSlots: GlobalSlot[] = [
   { id: 1, label: "VidLink", url: "https://vidlink.pro/anime/{malId}/{episode}/{type}?fallback=true&autoplay=false", enabled: true },
-  { id: 2, label: "Anime Source 2", url: "", enabled: false },
-  { id: 3, label: "Anime Source 3", url: "", enabled: false },
-  { id: 4, label: "Anime Source 4", url: "", enabled: false },
-  { id: 5, label: "Anime Source 5", url: "", enabled: false },
+  { id: 2, label: "Vidora", url: "https://vidora.ac/anime/{malId}/{episode}/{type}?fallback=true", enabled: true },
+  { id: 3, label: "Kuroko Server 1", url: "https://kuroko.cc/embed/ani/{anilistId}/{episode}/{type}?server=1", enabled: true },
+  { id: 4, label: "Kuroko Server 2", url: "https://kuroko.cc/embed/ani/{anilistId}/{episode}/{type}?server=2", enabled: true },
+  { id: 5, label: "Custom source", url: "", enabled: false },
 ];
 
 const load = cache(async (id: string, episode: string) => {
@@ -77,12 +77,12 @@ const load = cache(async (id: string, episode: string) => {
   }
 
   const savedSlots = (globalRow?.value?.slots ?? []) as GlobalSlot[];
-  const slots = savedSlots.length ? savedSlots : defaultGlobalSlots;
+  const slots = defaultGlobalSlots.map((fallback) => savedSlots.find((slot) => slot.id === fallback.id) ?? fallback);
   if (detail?.idMal) {
     for (const slot of slots) {
       if (!slot.enabled || !slot.url) continue;
       for (const kind of ["sub", "dub"]) {
-        const videoUrl = slot.url.replaceAll("{malId}", String(detail.idMal)).replaceAll("{episode}", String(current.number)).replaceAll("{type}", kind);
+        const videoUrl = slot.url.replaceAll("{malId}", String(detail.idMal)).replaceAll("{anilistId}", String(detail.id)).replaceAll("{episode}", String(current.number)).replaceAll("{type}", kind);
         sources.push({ id: 2000 + slot.id * 2 + (kind === "dub" ? 1 : 0), label: `${slot.label} (${kind === "sub" ? "Sub" : "Dub"})`, video_url: videoUrl, kind: "embed" });
       }
     }
