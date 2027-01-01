@@ -28,11 +28,11 @@ const load = cache(async (id: string) => {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const m = await load((await params).id);
-  const { data: local } = await createPublicClient().from("anime").select("meta_title,meta_description,og_image_url,canonical_url").eq("anilist_id", m.id).maybeSingle();
+  const { data: local } = await createPublicClient().from("anime").select("seo_slug,meta_title,meta_description,og_image_url,canonical_url").eq("anilist_id", m.id).maybeSingle();
   const title = local?.meta_title || m.title.english || m.title.romaji;
   const description = local?.meta_description || m.description?.replace(/<[^>]*>/g, "").slice(0, 160) || "";
   const image = local?.og_image_url || m.bannerImage || m.coverImage.extraLarge;
-  return { title, description, alternates: local?.canonical_url ? { canonical: local.canonical_url } : undefined,
+  return { title, description, alternates: { canonical: local?.canonical_url || `https://video-website-nu.vercel.app/anime/${local?.seo_slug || m.id}` },
     openGraph: { title, description, images: image ? [image] : [] },
     twitter: { card: "summary_large_image", title, description, images: image ? [image] : [] } };
 }
