@@ -1,0 +1,41 @@
+import { NextRequest, NextResponse } from "next/server";
+import sharp from "sharp";
+import { createClient } from "@/lib/supabase/server";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function POST(request: NextRequest) {
+  const db = await createClient();
+  const { data: auth } = await db.auth.getUser();
+  if (!auth.user) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
+  const { data: isAdmin } = await db.rpc("is_admin");
+  if (isAdmin !== true) return NextResponse.json({ error: "Admin access required" }, { status: 403 });
+
+  const form = await request.formData();
+  const file = form.get("file");
+  if (!(file instanceof File)) return NextResponse.json({ error: "Choose an image" }, { status: 400 });
+  if (file.size < 1 || file.size > 20 * 1024 * 1024) return NextResponse.json({ error: "Image must be under 20 MB" }, { status: 413 });
+  if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type)) {
+    return NextResponse.json({ error: "Only JPG, PNG, WebP and AVIF images are supported" }, { status: 415 });
+  }
+
+  try {
+    const original = Buffer.from(await file.arrayBuffer());
+    const optimized = await sharp(original, { limitInputPixels: 40000000 })
+      .rotate()
+      .resize({ width: 2400, height: 2400, fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 82, effort: 5 })
+      .toBuffer();
+    const safeName = file.name.replace(/\\.[^.]+$/, "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "").slice(0, 70) || "media";
+    const path = `${Date.now()}-${safeName}.webp`;
+    const { error } = await db.storage.from("media").upload(path, optimized, {
+      contentType: "image/webp", cacheControl: "31536000", upsert: false,
+    });
+    if (error) return NextResponse.json({ error: "Storage upload failed" }, { status: 500 });
+    const { data } = db.storage.from("media").getPublicUrl(path);
+    return NextResponse.json({ ok: true, path, url: data.publicUrl, size: optimized.byteLength, format: "webp" });
+  } catch {
+    return NextResponse.json({ error: "Could not process this image" }, { status: 400 });
+  }
+}
