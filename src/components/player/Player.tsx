@@ -38,6 +38,7 @@ export default function Player({
   const [nextCountdown, setNextCountdown] = useState<number | null>(null);
   const [reportState, setReportState] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [progressLoaded, setProgressLoaded] = useState(false);
+  const [playbackTime, setPlaybackTime] = useState(0);
 
   const allSources = useMemo(() => [
     ...(url ? [{ id: 0, label: "Episode source", video_url: url }] : []),
@@ -117,7 +118,7 @@ export default function Player({
     saveProgress(progress);
     void fetch("/api/playback-progress", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ animeId, episodeId, episodeNumber, positionSeconds: Math.floor(video.currentTime), durationSeconds: Math.floor(video.duration), completed }),
+      body: JSON.stringify({ animeId, episodeId: Math.max(0, episodeId), episodeNumber, positionSeconds: Math.floor(video.currentTime), durationSeconds: Math.floor(video.duration), completed }),
       keepalive: force,
     }).catch(() => {});
   }, [animeId, episodeId, episodeNumber, entry]);
@@ -236,7 +237,7 @@ export default function Player({
     try {
       const response = await fetch("/api/player-report", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ animeId, episodeId, sourceLabel: selected?.label, sourceUrl: activeUrl, message: "Viewer reported that this episode is not playing correctly." }),
+        body: JSON.stringify({ animeId, episodeId: Math.max(0, episodeId), sourceLabel: selected?.label, sourceUrl: activeUrl, message: "Viewer reported that this episode is not playing correctly." }),
       });
       if (!response.ok) throw new Error("Report failed");
       setReportState("sent");
@@ -246,6 +247,7 @@ export default function Player({
   function handleTimeUpdate() {
     const video = videoRef.current;
     if (!video) return;
+    setPlaybackTime(video.currentTime);
     saveCurrentProgress();
     if (introStart != null && introEnd != null && video.currentTime >= introStart && video.currentTime < introEnd && video.currentTime < introEnd - 0.5) {
       // Skip button is shown below; playback is not forced.
@@ -261,9 +263,8 @@ export default function Player({
   }, [nextCountdown, nextEpisodeUrl]);
 
   const video = videoRef.current;
-  const currentTime = video?.currentTime ?? 0;
-  const showSkipIntro = !isEmbed && introStart != null && introEnd != null && currentTime >= introStart && currentTime < introEnd;
-  const showSkipOutro = !isEmbed && outroStart != null && outroEnd != null && currentTime >= outroStart && currentTime < outroEnd;
+  const showSkipIntro = !isEmbed && introStart != null && introEnd != null && playbackTime >= introStart && playbackTime < introEnd;
+  const showSkipOutro = !isEmbed && outroStart != null && outroEnd != null && playbackTime >= outroStart && playbackTime < outroEnd;
 
   return (
     <section className={`space-y-3 ${theater ? "mx-auto w-full max-w-[100vw]" : ""}`}>
@@ -278,8 +279,9 @@ export default function Player({
           </>
         ) : (
           <>
-            <video key={activeUrl} ref={videoRef} src={activeUrl.includes(".m3u8") ? undefined : activeUrl} playsInline crossOrigin={subtitles.length ? "anonymous" : undefined} onLoadedMetadata={() => { if (!progressLoaded) void resumePlayback(); }} onError={() => { reportDiagnostic("video_error", selected, videoRef.current?.error?.message || "Native video playback error"); switchToNextSource(); }} onPlay={countView} onTimeUpdate={handleTimeUpdate} onPause={() => saveCurrentProgress(true)} onEnded={() => { if (nextEpisodeUrl) setNextCountdown(0); }} className="h-full w-full bg-black" />
-            {subtitles.map((item) => <track key={item.url} kind="subtitles" src={item.url} srcLang={item.lang} label={item.label} />)}
+            <video key={activeUrl} ref={videoRef} src={activeUrl.includes(".m3u8") ? undefined : activeUrl} playsInline crossOrigin={subtitles.length ? "anonymous" : undefined} onLoadedMetadata={() => { if (!progressLoaded) void resumePlayback(); }} onError={() => { reportDiagnostic("video_error", selected, videoRef.current?.error?.message || "Native video playback error"); switchToNextSource(); }} onPlay={countView} onTimeUpdate={handleTimeUpdate} onPause={() => saveCurrentProgress(true)} onEnded={() => { if (nextEpisodeUrl) setNextCountdown(0); }} className="h-full w-full bg-black">
+              {subtitles.map((item) => <track key={item.url} kind="subtitles" src={item.url} srcLang={item.lang} label={item.label} />)}
+            </video>}
             {showSkipIntro && <button type="button" onClick={() => { if (videoRef.current && introEnd != null) videoRef.current.currentTime = introEnd; }} className="absolute bottom-20 right-4 rounded-lg bg-white px-4 py-2 text-sm font-bold text-black">Skip Intro</button>}
             {showSkipOutro && <button type="button" onClick={() => { if (videoRef.current && outroEnd != null) videoRef.current.currentTime = outroEnd; }} className="absolute bottom-20 right-4 rounded-lg bg-white px-4 py-2 text-sm font-bold text-black">Skip Outro</button>}
             {nextCountdown !== null && nextEpisodeUrl && <div className="absolute right-3 top-3 rounded-xl border border-white/15 bg-black/85 p-3 text-sm text-white"><p className="font-semibold">Next episode in {nextCountdown}s</p><div className="mt-2 flex gap-2"><button type="button" onClick={() => { window.location.href = nextEpisodeUrl; }} className="rounded-lg bg-red-600 px-3 py-1.5 font-bold">Play next</button><button type="button" onClick={() => setNextCountdown(null)} className="rounded-lg bg-white/15 px-3 py-1.5">Cancel</button></div></div>}
