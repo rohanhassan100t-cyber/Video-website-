@@ -13,13 +13,13 @@ function formatBytes(bytes: number) {
 }
 
 export default function MediaManager({ files, totalBytes }: { files: MediaFile[]; totalBytes: number }) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false);\n  const [format, setFormat] = useState<"webp" | "avif">("webp");
   const [message, setMessage] = useState("");
   async function upload(file?: File) {
     if (!file) return;
     setBusy(true); setMessage("Optimizing and uploading image…");
     try {
-      const form = new FormData(); form.set("file", file);
+      const form = new FormData(); form.set("file", file); form.set("format", format);
       const response = await fetch("/api/admin/media-upload", { method: "POST", body: form });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Upload failed");
@@ -45,12 +45,12 @@ export default function MediaManager({ files, totalBytes }: { files: MediaFile[]
   return <section className="space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#101624] p-5">
       <div><p className="text-xs text-slate-400">Tracked storage usage</p><p className="mt-1 text-2xl font-black text-white">{formatBytes(totalBytes)}</p><p className="mt-1 text-xs text-slate-500">{files.length} files in the media bucket</p></div>
-      <label className={`cursor-pointer rounded-xl bg-cyan-500 px-5 py-3 text-sm font-bold text-[#071323] ${busy ? "pointer-events-none opacity-50" : ""}`}>{busy ? "Please wait…" : "Upload & optimize image"}<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" disabled={busy} onChange={(event) => { void upload(event.target.files?.[0]); event.currentTarget.value = ""; }} className="sr-only"/></label>
+      <div className="flex flex-wrap items-center gap-2"><select aria-label="Output image format" value={format} onChange={(event) => setFormat(event.target.value as "webp" | "avif")} disabled={busy} className="rounded-xl border border-white/10 bg-[#0b1120] px-3 py-3 text-sm text-white"><option value="webp">Convert to WebP</option><option value="avif">Convert to AVIF</option></select><label className={`cursor-pointer rounded-xl bg-cyan-500 px-5 py-3 text-sm font-bold text-[#071323] ${busy ? "pointer-events-none opacity-50" : ""}`}>{busy ? "Please wait…" : "Upload & optimize"}<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" disabled={busy} onChange={(event) => { void upload(event.target.files?.[0]); event.currentTarget.value = ""; }} className="sr-only"/></label></div>
     </div>
     {message && <p role="status" className="rounded-xl border border-cyan-500/20 bg-cyan-500/10 p-3 text-sm text-cyan-200">{message}</p>}
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {files.map((file) => <article key={file.name} className="overflow-hidden rounded-2xl border border-white/10 bg-[#101624]">
-        <div className="aspect-video bg-black"><img src={file.url} alt={file.name.replace(/\\.webp$/i, "").replaceAll("-", " ")} loading="lazy" className="h-full w-full object-contain"/></div>
+        <div className="aspect-video bg-black"><img src={file.url} alt={file.name.replace(/\\.(webp|avif)$/i, "").replaceAll("-", " ")} loading="lazy" className="h-full w-full object-contain"/></div>
         <div className="space-y-2 p-3"><p className="truncate text-sm font-semibold text-white" title={file.name}>{file.name}</p><p className="text-xs text-slate-400">{formatBytes(Number(file.metadata?.size) || 0)} · {file.metadata?.mimetype || "image"}</p><div className="flex gap-2"><button type="button" onClick={() => void navigator.clipboard?.writeText(file.url)} className="flex-1 rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-slate-300">Copy URL</button><button type="button" disabled={busy} onClick={() => void remove(file.name)} className="rounded-lg border border-red-500/20 px-3 py-2 text-xs font-semibold text-red-300 disabled:opacity-50">Delete</button></div></div>
       </article>)}
     </div>
