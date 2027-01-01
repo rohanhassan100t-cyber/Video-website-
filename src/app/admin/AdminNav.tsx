@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, Clapperboard, Film, Link2, PanelsTopLeft, RadioTower } from "lucide-react";
+import { Activity, Clapperboard, Film, Link2, PanelsTopLeft, RadioTower, ChartNoAxesCombined } from "lucide-react";
 
 const nav = [
   { href: "/admin", label: "Dashboard", icon: PanelsTopLeft },
@@ -10,6 +10,7 @@ const nav = [
   { href: "/admin/episodes", label: "Episodes", icon: Clapperboard },
   { href: "/admin/sources", label: "Video servers", icon: RadioTower },
   { href: "/admin/api-providers", label: "API providers", icon: Activity },
+  { href: "/admin/analytics", label: "Analytics", icon: ChartNoAxesCombined },
   { href: "/admin/blakite", label: "Legacy links", icon: Link2 },
 ];
 
