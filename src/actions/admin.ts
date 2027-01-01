@@ -500,7 +500,9 @@ export async function importAnimeFile(form: FormData) {
   if (file.name.toLowerCase().endsWith(".csv")) {
     const rows = parseCsvRows(text);
     const headers = (rows.shift() ?? []).map((h) => h.trim());
-    animeRows = rows.map((values) => Object.fromEntries(headers.map((h, i) => [h, values[i] ?? ""])));
+    const records = rows.map((values) => Object.fromEntries(headers.map((h, i) => [h, values[i] ?? ""])));
+    if (headers.includes("anime_id")) episodeRows = records;
+    else animeRows = records;
   } else {
     try {
       const parsed = JSON.parse(text);
@@ -526,13 +528,13 @@ export async function importAnimeFile(form: FormData) {
   if (episodeRows.length) {
     if (episodeRows.length > 2000) done("/admin/anime", "JSON file may contain at most 2,000 episodes");
     const rows = episodeRows.map((raw) => ({
-      anime_id: idMap.get(Number(raw.anime_id)),
+      anime_id: idMap.get(Number(raw.anime_id)) ?? Number(raw.anime_id),
       number: Number(raw.number),
       title: raw.title ? String(raw.title) : null,
       video_url: String(raw.video_url ?? ""),
       thumbnail_url: raw.thumbnail_url ? String(raw.thumbnail_url) : null,
       duration: raw.duration ? Number(raw.duration) : null,
-      subtitles: Array.isArray(raw.subtitles) ? raw.subtitles : [],
+      subtitles: Array.isArray(raw.subtitles) ? raw.subtitles : typeof raw.subtitles === "string" ? (() => { try { const value = JSON.parse(raw.subtitles as string); return Array.isArray(value) ? value : []; } catch { return []; } })() : [],
       is_active: raw.is_active !== false,
     }));
     if (rows.some((r) => !r.anime_id || !Number.isInteger(r.number) || r.number < 1 || !link.safeParse(r.video_url).success || (r.thumbnail_url && !link.safeParse(r.thumbnail_url).success))) {
