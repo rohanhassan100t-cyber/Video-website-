@@ -11,6 +11,8 @@ const link = z.url({ protocol: /^https?$/ });
 const optionalLink = z.union([z.literal("").transform(() => null), link]);
 const optionalText = z.string().trim().transform((v) => v || null);
 const optionalInt = z.union([z.literal("").transform(() => null), z.coerce.number().int().min(0)]);
+const optionalSeoText = optionalText.optional().default(null);
+const slugValue = z.string().trim().max(160).transform((v) => v.toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || null).optional().default("");
 
 const animeSchema = z.object({
   title: z.string().trim().min(1),
@@ -25,6 +27,12 @@ const animeSchema = z.object({
   total_episodes: optionalInt,
   tmdb_id: optionalInt,
   season_number: z.union([z.literal("").transform(() => 1), z.coerce.number().int().min(1).max(100)]),
+  seo_slug: slugValue,
+  meta_title: optionalSeoText,
+  meta_description: optionalSeoText,
+  og_image_url: optionalLink.optional().default(null),
+  canonical_url: optionalLink.optional().default(null),
+  cover_alt: optionalSeoText,
 });
 
 const episodeSchema = z.object({
@@ -38,6 +46,12 @@ const episodeSchema = z.object({
   intro_end_seconds: optionalInt.optional().default(null),
   outro_start_seconds: optionalInt.optional().default(null),
   outro_end_seconds: optionalInt.optional().default(null),
+  seo_slug: slugValue,
+  meta_title: optionalSeoText,
+  meta_description: optionalSeoText,
+  og_image_url: optionalLink.optional().default(null),
+  canonical_url: optionalLink.optional().default(null),
+  thumbnail_alt: optionalSeoText,
 });
 
 function done(path: string, message: string): never {
@@ -52,7 +66,8 @@ export async function saveAnime(form: FormData) {
   const parsed = animeSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) done("/admin/anime", "Check the form: title and links");
   const id = Number(form.get("id"));
-  const { error } = id ? await db.from("anime").update(parsed.data).eq("id", id) : await db.from("anime").insert(parsed.data);
+  const row = { ...parsed.data, seo_slug: parsed.data.seo_slug || parsed.data.title.toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") };
+  const { error } = id ? await db.from("anime").update(row).eq("id", id) : await db.from("anime").insert(row);
   done("/admin/anime", error ? error.message : "Saved");
 }
 
@@ -101,7 +116,7 @@ export async function saveEpisode(form: FormData) {
     .map((line) => line.split("|").map((part) => part.trim()))
     .filter(([label, lang, url]) => label && lang && link.safeParse(url).success)
     .map(([label, lang, url]) => ({ label, lang, url }));
-  const row = { ...parsed.data, subtitles };
+  const row = { ...parsed.data, seo_slug: parsed.data.seo_slug || `episode-${parsed.data.number}`, subtitles };
   const id = Number(form.get("id"));
   const { error } = id ? await db.from("episodes").update(row).eq("id", id) : await db.from("episodes").insert(row);
   done(path, error ? error.message : "Saved");
