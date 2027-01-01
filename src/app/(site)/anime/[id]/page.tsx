@@ -44,7 +44,7 @@ export default async function AnimePage({ params }: Props) {
   const related = m.relations.nodes.filter((r) => r.type === "ANIME" && !r.isAdult);
   const similar = m.recommendations.nodes.flatMap((n) => (n.mediaRecommendation && !n.mediaRecommendation.isAdult ? [n.mediaRecommendation] : []));
 
-  const { data: local } = await createPublicClient().from("anime").select("id,cover_alt,meta_description,og_image_url,canonical_url,episodes(id,number,title,thumbnail_url,thumbnail_alt,is_active)").eq("anilist_id", m.id).maybeSingle();
+  const { data: local } = await createPublicClient().from("anime").select("id,seo_slug,cover_alt,meta_description,og_image_url,canonical_url,episodes(id,number,title,thumbnail_url,thumbnail_alt,seo_slug,is_active)").eq("anilist_id", m.id).maybeSingle();
   const savedEpisodes = (local?.episodes ?? []).filter((e) => e.is_active).sort((a, b) => a.number - b.number);
   const totalEpisodes = Math.min(Math.max(Number(m.episodes) || 0, ...savedEpisodes.map((e) => e.number), 1), 500);
   const episodeList = savedEpisodes.length
@@ -67,7 +67,7 @@ export default async function AnimePage({ params }: Props) {
           <p className="text-sm">{m.genres.join(", ")}</p>
           <div className="flex flex-wrap gap-2">
             {playHref && <Link href={playHref} className="rounded bg-brand px-5 py-2 font-semibold">Play Episode 1</Link>}
-            <ListButton item={{ href: `/anime/${m.id}`, title, cover: m.coverImage.large }} />
+            <ListButton item={{ href: `/anime/${local?.seo_slug || m.id}`, title, cover: m.coverImage.large }} />
           </div>
           <p className="max-w-3xl text-sm text-neutral-300">{m.description?.replace(/<[^>]*>/g, "")}</p>
         </div>
@@ -78,7 +78,7 @@ export default async function AnimePage({ params }: Props) {
           <ul className="grid gap-2 md:grid-cols-3">
             {episodeList.map((e) => (
               <li key={e.number}>
-                <Link href={`/watch/${watchId}/${e.number}`} className="flex items-center gap-3 rounded bg-card p-2 text-sm">
+                <Link href={`/anime/${watchId}/${e.seo_slug || `episode-${e.number}`}`} className="flex items-center gap-3 rounded bg-card p-2 text-sm">
                   {e.thumbnail_url && <img src={e.thumbnail_url} alt={e.thumbnail_alt || `${title} episode ${e.number} thumbnail`} loading="lazy" className="aspect-video w-24 rounded object-cover" />}
                   {e.number}. {e.title ?? "Episode"}
                 </Link>
