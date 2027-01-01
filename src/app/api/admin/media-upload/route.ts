@@ -39,3 +39,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Could not process this image" }, { status: 400 });
   }
 }
+
+export async function DELETE(request: NextRequest) {
+  const db = await createClient();
+  const { data: auth } = await db.auth.getUser();
+  if (!auth.user) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
+  const { data: isAdmin } = await db.rpc("is_admin");
+  if (isAdmin !== true) return NextResponse.json({ error: "Admin access required" }, { status: 403 });
+  const body = await request.json().catch(() => ({}));
+  const path = typeof body.path === "string" ? body.path : "";
+  if (!path || path.includes("..") || path.startsWith("/") || path.length > 240) return NextResponse.json({ error: "Invalid file path" }, { status: 400 });
+  const { error } = await db.storage.from("media").remove([path]);
+  if (error) return NextResponse.json({ error: "Could not delete file" }, { status: 500 });
+  return NextResponse.json({ ok: true });
+}
