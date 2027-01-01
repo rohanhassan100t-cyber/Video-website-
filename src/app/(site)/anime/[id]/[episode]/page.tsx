@@ -8,9 +8,12 @@ export default async function AnimeEpisodeSlugPage({ params }: Props) {
   if (!/^[a-z0-9-]{1,160}$/i.test(id) || !/^[a-z0-9-]{1,160}$/i.test(episode)) notFound();
   const db = createPublicClient();
   const numericId = Number(id);
-  const { data: anime } = Number.isInteger(numericId) && numericId > 0
-    ? await db.from("anime").select("id,anilist_id,seo_slug").eq("id", numericId).maybeSingle()
-    : await db.from("anime").select("id,anilist_id,seo_slug").eq("seo_slug", id).maybeSingle();
+  const [byLocalId, byAniListId, bySlug] = await Promise.all([
+    Number.isInteger(numericId) && numericId > 0 ? db.from("anime").select("id,anilist_id,seo_slug").eq("id", numericId).maybeSingle() : Promise.resolve({ data: null }),
+    Number.isInteger(numericId) && numericId > 0 ? db.from("anime").select("id,anilist_id,seo_slug").eq("anilist_id", numericId).maybeSingle() : Promise.resolve({ data: null }),
+    db.from("anime").select("id,anilist_id,seo_slug").eq("seo_slug", id).maybeSingle(),
+  ]);
+  const anime = byLocalId.data ?? byAniListId.data ?? bySlug.data;
   if (!anime) notFound();
   const { data: savedEpisode } = await db.from("episodes").select("number").eq("anime_id", anime.id).eq("seo_slug", episode).maybeSingle();
   const match = episode.match(/^episode-(\d+)$/i);
