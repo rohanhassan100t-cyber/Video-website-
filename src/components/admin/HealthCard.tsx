@@ -1,0 +1,4 @@
+import StatusDot,{type StatusTone} from "@/components/admin/StatusDot";
+export default function HealthCard({title,status,detail,metric}:{title:string;status:StatusTone;detail:string;metric?:string}) {
+ return <section className="rounded-xl border border-white/[.07] bg-[#14233a] p-4"><div className="flex items-start justify-between gap-3"><p className="text-xs font-medium text-slate-400">{title}</p><StatusDot status={status}/></div>{metric&&<p className="mt-3 text-2xl font-bold tabular-nums text-white">{metric}</p>}<p className="mt-2 text-[11px] leading-5 text-slate-500">{detail}</p></section>;
+}
