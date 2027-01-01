@@ -1,5 +1,6 @@
 import { saveGlobalVideoSources } from "@/actions/admin";
 import { requireAdmin } from "@/lib/auth";
+import ServerHealthCheck from "@/components/admin/ServerHealthCheck";
 
 type Slot = { id: number; label: string; url: string; enabled: boolean };
 const defaultSlots: Slot[] = [
@@ -22,6 +23,7 @@ export default async function AdminSourcesPage({ searchParams }: { searchParams:
     <main className="mx-auto max-w-5xl space-y-6 px-4 py-7 sm:px-7 sm:py-9">
       <div><h1 className="text-2xl font-black text-white">Global video sources</h1><p className="mt-2 text-sm leading-6 text-slate-400">Five editable anime player slots. Only use player links for content you are authorized to stream.</p></div>
       {msg && <p role="status" className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm text-emerald-200">{msg}</p>}
+      <ServerHealthCheck />
       <form action={saveGlobalVideoSources} className="space-y-4">
         {slots.map((slot) => {
           const id = slot.id;
