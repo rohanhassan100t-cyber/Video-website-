@@ -568,3 +568,15 @@ export async function importAnimeFile(form: FormData) {
   done("/admin/anime", `Imported ${imported} anime and ${episodesImported} episodes`);
 }
 
+
+
+export async function saveSeoRobotsSettings(form: FormData) {
+  const db = await requireAdmin();
+  const allowIndexing = form.get("allow_indexing") === "true";
+  const customRules = String(form.get("custom_rules") ?? "").slice(0, 2000);
+  const { error } = await db.from("site_settings").upsert(
+    { key: "seo_robots_control", value: { allow_indexing: allowIndexing, custom_rules: customRules }, updated_at: new Date().toISOString() },
+    { onConflict: "key" },
+  );
+  done("/admin/seo", error ? error.message : "Robots settings saved");
+}
