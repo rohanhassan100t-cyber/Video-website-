@@ -54,6 +54,13 @@ export default async function AdminEpisodesPage({ searchParams }: { searchParams
             {field("video_url", "Primary video URL (m3u8, mp4 or YouTube)")}
             {field("thumbnail_url", "Thumbnail URL")}
             {field("duration", "Duration (seconds)")}
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Skip intro / outro timing (seconds)</p>
+            <div className="grid grid-cols-2 gap-2">
+              {field("intro_start_seconds", "Intro start")}
+              {field("intro_end_seconds", "Intro end")}
+              {field("outro_start_seconds", "Outro start")}
+              {field("outro_end_seconds", "Outro end")}
+            </div>
             <textarea name="subtitles" aria-label="Subtitles" placeholder="Subtitles, one per line: Label | en | https://.../file.vtt" defaultValue={(item?.subtitles as Subtitle[] | undefined)?.map((s) => `${s.label} | ${s.lang} | ${s.url}`).join("\n") ?? ""} className={input} />
             <button className={button}>Save episode</button>
             {item && <Link href={`/admin/episodes?anime=${animeId}`} className="ml-3 text-sm font-semibold text-slate-400 hover:text-white">Cancel</Link>}
