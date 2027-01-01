@@ -22,16 +22,18 @@ const defaultGlobalSlots: GlobalSlot[] = [
 ];
 
 const load = cache(async (id: string, episode: string) => {
-  if (!/^\d{1,9}$/.test(id) || !/^\d{1,5}$/.test(episode)) notFound();
+  if (!/^[a-z0-9-]{1,160}$/i.test(id) || !/^\\d{1,5}$/.test(episode)) notFound();
   const db = createPublicClient();
   const numericId = Number(id);
-  const [byLocalId, byAniListId] = await Promise.all([
-    db.from("anime").select("id,title,description,cover_url,anilist_id,total_episodes,media_type,tmdb_id,season_number,seo_slug,meta_title,meta_description,og_image_url,canonical_url,cover_alt").eq("id", numericId).maybeSingle(),
-    db.from("anime").select("id,title,description,cover_url,anilist_id,total_episodes,media_type,tmdb_id,season_number").eq("anilist_id", numericId).maybeSingle(),
+  const selectFields = "id,title,description,cover_url,anilist_id,total_episodes,media_type,tmdb_id,season_number,seo_slug,meta_title,meta_description,og_image_url,canonical_url,cover_alt";
+  const [byLocalId, byAniListId, bySlug] = await Promise.all([
+    Number.isInteger(numericId) && numericId > 0 ? db.from("anime").select(selectFields).eq("id", numericId).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    Number.isInteger(numericId) && numericId > 0 ? db.from("anime").select(selectFields).eq("anilist_id", numericId).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    db.from("anime").select(selectFields).eq("seo_slug", id).maybeSingle(),
   ]);
-  if (byLocalId.error || byAniListId.error) throw new Error("Database error");
-  const anime = byLocalId.data ?? byAniListId.data;
-  const anilistId = anime?.anilist_id ?? (!anime ? numericId : null);
+  if (byLocalId.error || byAniListId.error || bySlug.error) throw new Error("Database error");
+  const anime = byLocalId.data ?? byAniListId.data ?? bySlug.data;
+  const anilistId = anime?.anilist_id ?? (!anime && numericId > 0 ? numericId : null);
   const detail = anilistId && anime?.media_type !== "movie" && anime?.media_type !== "series" ? await getDetail(Number(anilistId)).catch(() => null) : null;
   if (!anime && !detail) notFound();
 
@@ -144,7 +146,7 @@ const load = cache(async (id: string, episode: string) => {
     const apiSources = await resolveVideoApiSources(apiProviders, { anilistId: detail.id, malId: detail.idMal ?? 0, episode: current.number });
     sources.push(...apiSources);
   }
-  const record = anime ?? { id: numericId, title: detail!.title.english ?? detail!.title.romaji, description: detail!.description?.replace(/<[^>]*>/g, "") ?? "", cover_url: detail!.coverImage.extraLarge, anilist_id: detail!.id, total_episodes: detail!.episodes, media_type: null, tmdb_id: null, season_number: null };
+  const record = anime ?? { id: numericId, seo_slug: null, meta_title: null, meta_description: null, og_image_url: null, canonical_url: null, cover_alt: null, title: detail!.title.english ?? detail!.title.romaji, description: detail!.description?.replace(/<[^>]*>/g, "") ?? "", cover_url: detail!.coverImage.extraLarge, anilist_id: detail!.id, total_episodes: detail!.episodes, media_type: null, tmdb_id: null, season_number: null };
   return { anime: record, episodes, index, sources };
 });
 
