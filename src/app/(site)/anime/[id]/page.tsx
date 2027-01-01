@@ -49,12 +49,17 @@ export default async function AnimePage({ params }: Props) {
   const totalEpisodes = Math.min(Math.max(Number(m.episodes) || 0, ...savedEpisodes.map((e) => e.number), 1), 500);
   const episodeList = savedEpisodes.length
     ? savedEpisodes
-    : Array.from({ length: totalEpisodes }, (_, i) => ({ id: -(i + 1), number: i + 1, title: null as string | null, thumbnail_url: null as string | null }));
+    : Array.from({ length: totalEpisodes }, (_, i) => ({ id: -(i + 1), number: i + 1, title: null as string | null, thumbnail_url: null as string | null, seo_slug: null as string | null, thumbnail_alt: null as string | null }));
   const watchId = local?.id ?? m.id;
   const playHref = totalEpisodes > 0 ? `/watch/${watchId}/1` : null;
 
+  const jsonLd = { "@context": "https://schema.org", "@type": "TVSeries", name: title,
+    description: local?.meta_description || m.description?.replace(/<[^>]*>/g, "").slice(0, 500),
+    image: local?.og_image_url || m.bannerImage || m.coverImage.extraLarge, genre: m.genres,
+    numberOfEpisodes: totalEpisodes, url: local?.canonical_url || `https://video-website-nu.vercel.app/anime/${local?.seo_slug || m.id}` };
+
   return (
-    <main className="space-y-6">
+    <main className="space-y-6">\n      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\\\u003c") }} />
       <div className="relative h-56 md:h-96">
         <Image src={m.bannerImage ?? m.coverImage.extraLarge} alt={local?.cover_alt || `${title} banner`} fill unoptimized priority className="object-cover" />
         <div className="absolute inset-0 bg-gradient-to-t from-bg to-transparent" />
