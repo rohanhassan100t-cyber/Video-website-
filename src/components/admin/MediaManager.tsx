@@ -13,7 +13,8 @@ function formatBytes(bytes: number) {
 }
 
 export default function MediaManager({ files, totalBytes }: { files: MediaFile[]; totalBytes: number }) {
-  const [busy, setBusy] = useState(false);\n  const [format, setFormat] = useState<"webp" | "avif">("webp");
+  const [busy, setBusy] = useState(false);
+  const [format, setFormat] = useState<"webp" | "avif">("webp");
   const [message, setMessage] = useState("");
   async function upload(file?: File) {
     if (!file) return;
