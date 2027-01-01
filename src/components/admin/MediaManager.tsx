@@ -23,7 +23,7 @@ export default function MediaManager({ files, totalBytes }: { files: MediaFile[]
       const response = await fetch("/api/admin/media-upload", { method: "POST", body: form });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Upload failed");
-      setMessage(`Uploaded as WebP · ${formatBytes(result.size)} · URL copied below`);
+      setMessage(`Uploaded as ${String(result.format).toUpperCase()} · ${formatBytes(result.size)} · URL copied below`);
       await navigator.clipboard?.writeText(result.url).catch(() => {});
       window.location.reload();
     } catch (error) {
