@@ -12,7 +12,7 @@ const optionalLink = z.union([z.literal("").transform(() => null), link]);
 const optionalText = z.string().trim().transform((v) => v || null);
 const optionalInt = z.union([z.literal("").transform(() => null), z.coerce.number().int().min(0)]);
 const optionalSeoText = optionalText.optional().default(null);
-const slugValue = z.string().trim().max(160).transform((v) => v.toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || null).optional().default("");
+const slugValue = z.string().trim().max(160).transform((v) => v.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || null).optional().default("");
 
 const animeSchema = z.object({
   title: z.string().trim().min(1),
@@ -66,7 +66,7 @@ export async function saveAnime(form: FormData) {
   const parsed = animeSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) done("/admin/anime", "Check the form: title and links");
   const id = Number(form.get("id"));
-  const row = { ...parsed.data, seo_slug: parsed.data.seo_slug || parsed.data.title.toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") };
+  const row = { ...parsed.data, seo_slug: parsed.data.seo_slug || parsed.data.title.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") };
   const { error } = id ? await db.from("anime").update(row).eq("id", id) : await db.from("anime").insert(row);
   done("/admin/anime", error ? error.message : "Saved");
 }
