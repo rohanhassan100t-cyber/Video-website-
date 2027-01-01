@@ -54,7 +54,13 @@ export default async function AdminEpisodesPage({ searchParams }: { searchParams
             {field("video_url", "Primary video URL (m3u8, mp4 or YouTube)")}
             {field("thumbnail_url", "Thumbnail URL")}
             {field("duration", "Duration (seconds)")}
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Skip intro / outro timing (seconds)</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-cyan-300">SEO & Media Metadata</p>
+            {field("seo_slug", "Episode slug")}
+            {field("meta_title", "Episode meta title")}
+            {field("og_image_url", "Episode OG image URL")}
+            {field("canonical_url", "Episode canonical URL")}
+            {field("thumbnail_alt", "Thumbnail alt text")}
+            <textarea name="meta_description" aria-label="Episode meta description" placeholder="Episode meta description" defaultValue={item?.meta_description ?? ""} className={input} /><p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Skip intro / outro timing (seconds)</p>
             <div className="grid grid-cols-2 gap-2">
               {field("intro_start_seconds", "Intro start")}
               {field("intro_end_seconds", "Intro end")}
