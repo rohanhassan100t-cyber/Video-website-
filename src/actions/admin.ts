@@ -34,10 +34,10 @@ const episodeSchema = z.object({
   video_url: link,
   thumbnail_url: optionalLink,
   duration: optionalInt,
-  intro_start_seconds: optionalInt,
-  intro_end_seconds: optionalInt,
-  outro_start_seconds: optionalInt,
-  outro_end_seconds: optionalInt,
+  intro_start_seconds: optionalInt.optional().default(null),
+  intro_end_seconds: optionalInt.optional().default(null),
+  outro_start_seconds: optionalInt.optional().default(null),
+  outro_end_seconds: optionalInt.optional().default(null),
 });
 
 function done(path: string, message: string): never {
