@@ -580,3 +580,22 @@ export async function saveSeoRobotsSettings(form: FormData) {
   );
   done("/admin/seo", error ? error.message : "Robots settings saved");
 }
+
+
+export async function saveMediaCdnSettings(form: FormData) {
+  const db = await requireAdmin();
+  const raw = String(form.get("cdn_base_url") ?? "").trim().replace(/\\/$/, "");
+  let cdnBaseUrl = "";
+  if (raw) {
+    try {
+      const parsed = new URL(raw);
+      if (parsed.protocol !== "https:") done("/admin/media", "CDN URL must use HTTPS");
+      cdnBaseUrl = parsed.origin;
+    } catch { done("/admin/media", "Enter a valid CDN domain URL"); }
+  }
+  const { error } = await db.from("site_settings").upsert(
+    { key: "media_cdn_base_url", value: { url: cdnBaseUrl }, updated_at: new Date().toISOString() },
+    { onConflict: "key" },
+  );
+  done("/admin/media", error ? error.message : "CDN domain saved");
+}
