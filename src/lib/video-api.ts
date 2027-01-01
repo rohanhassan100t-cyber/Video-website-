@@ -28,7 +28,7 @@ type ResolvedSource = { id: number; label: string; video_url: string; kind: "emb
 async function resolveAnivexa(provider: VideoApiProvider, anilistId: number, episodeNumber: number): Promise<ResolvedSource[]> {
   const base = new URL(provider.endpoint.endsWith("/") ? provider.endpoint : provider.endpoint + "/");
   if (base.protocol !== "https:") return [];
-  const listUrl = new URL(\`episodes/\${anilistId}\`, base);
+  const listUrl = new URL(`episodes/${anilistId}`, base);
   const listResponse = await fetch(listUrl, { headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(12000) });
   if (!listResponse.ok) return [];
   const catalog: unknown = await listResponse.json();
@@ -69,7 +69,7 @@ async function resolveAnivexa(provider: VideoApiProvider, anilistId: number, epi
         const server = typeof stream.server === "string" && stream.server.trim() ? stream.server.trim() : providerKey;
         return [{
           id: 60000 + provider.id * 1000 + requests.length * 10 + index + (audio === "dub" ? 500 : 0),
-          label: \`Anivexa · \${providerKey} · \${server} (\${audio.toUpperCase()})\`,
+          label: `Anivexa · ${providerKey} · ${server} (${audio.toUpperCase()})`,
           video_url: url,
           kind: type === "embed" ? "embed" as const : "file" as const,
         }];
@@ -107,7 +107,7 @@ export async function resolveVideoApiSources(providers: VideoApiProvider[], valu
           if (!url.startsWith("https://")) continue;
           const labelValue = provider.labelPath ? readPath(payload, provider.labelPath) : null;
           const label = typeof labelValue === "string" && labelValue.trim() ? labelValue.trim() : provider.name;
-          found.push({ id: 50000 + provider.id * 10 + (type === "dub" ? 1 : 0) + found.length, label: \`\${label} (\${type.toUpperCase()})\`, video_url: url, kind: provider.mode === "file" ? "file" : "embed" });
+          found.push({ id: 50000 + provider.id * 10 + (type === "dub" ? 1 : 0) + found.length, label: `${label} (${type.toUpperCase()})`, video_url: url, kind: provider.mode === "file" ? "file" : "embed" });
         }
       } catch {
         // A failed provider is skipped so the next enabled provider can be tried.
