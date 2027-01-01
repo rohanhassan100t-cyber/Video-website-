@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
   const animeId = Number(body.animeId), episodeId = Number(body.episodeId), episodeNumber = Number(body.episodeNumber);
   const position = Math.floor(Number(body.positionSeconds)), duration = Math.floor(Number(body.durationSeconds));
-  if (![animeId, episodeId, episodeNumber].every(Number.isInteger) || animeId < 1 || episodeId < 1 || episodeNumber < 1 ||
+  if (![animeId, episodeId, episodeNumber].every(Number.isInteger) || animeId < 1 || episodeId < 0 || episodeNumber < 1 ||
       !Number.isFinite(position) || !Number.isFinite(duration) || position < 0 || duration < 0 || position > 86400 || duration > 86400) {
     return NextResponse.json({ error: "Invalid progress" }, { status: 400 });
   }
