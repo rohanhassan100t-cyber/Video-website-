@@ -14,7 +14,7 @@ export default async function MediaManagerPage({ searchParams }: { searchParams:
   const cdnBase = typeof cdnRow?.value?.url === "string" ? cdnRow.value.url : "";
   const files = (objects ?? []).filter((item) => item.name && item.id).map((item) => {
     const { data } = db.storage.from("media").getPublicUrl(item.name);
-    return { name: item.name, created_at: item.created_at, metadata: item.metadata as { size?: number; mimetype?: string } | null, url: cdnBase ? `${cdnBase.replace(/\\/$/, "")}/${item.name}` : data.publicUrl };
+    return { name: item.name, created_at: item.created_at, metadata: item.metadata as { size?: number; mimetype?: string } | null, url: cdnBase ? `${cdnBase.replace(/\/$/, "")}/${item.name}` : data.publicUrl };
   });
   const totalBytes = files.reduce((sum, file) => sum + (Number(file.metadata?.size) || 0), 0);
   return <main className="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-7 sm:py-9">
