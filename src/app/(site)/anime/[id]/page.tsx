@@ -22,7 +22,13 @@ const load = cache(async (id: string) => {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const m = await load((await params).id);
-  return { title: m.title.english ?? m.title.romaji, description: m.description?.replace(/<[^>]*>/g, "").slice(0, 160) };
+  const { data: local } = await createPublicClient().from("anime").select("meta_title,meta_description,og_image_url,canonical_url").eq("anilist_id", m.id).maybeSingle();
+  const title = local?.meta_title || m.title.english || m.title.romaji;
+  const description = local?.meta_description || m.description?.replace(/<[^>]*>/g, "").slice(0, 160) || "";
+  const image = local?.og_image_url || m.bannerImage || m.coverImage.extraLarge;
+  return { title, description, alternates: local?.canonical_url ? { canonical: local.canonical_url } : undefined,
+    openGraph: { title, description, images: image ? [image] : [] },
+    twitter: { card: "summary_large_image", title, description, images: image ? [image] : [] } };
 }
 
 export default async function AnimePage({ params }: Props) {
@@ -32,7 +38,7 @@ export default async function AnimePage({ params }: Props) {
   const related = m.relations.nodes.filter((r) => r.type === "ANIME" && !r.isAdult);
   const similar = m.recommendations.nodes.flatMap((n) => (n.mediaRecommendation && !n.mediaRecommendation.isAdult ? [n.mediaRecommendation] : []));
 
-  const { data: local } = await createPublicClient().from("anime").select("id,episodes(id,number,title,thumbnail_url,is_active)").eq("anilist_id", m.id).maybeSingle();
+  const { data: local } = await createPublicClient().from("anime").select("id,cover_alt,meta_description,og_image_url,canonical_url,episodes(id,number,title,thumbnail_url,thumbnail_alt,is_active)").eq("anilist_id", m.id).maybeSingle();
   const savedEpisodes = (local?.episodes ?? []).filter((e) => e.is_active).sort((a, b) => a.number - b.number);
   const totalEpisodes = Math.min(Math.max(Number(m.episodes) || 0, ...savedEpisodes.map((e) => e.number), 1), 500);
   const episodeList = savedEpisodes.length
@@ -44,11 +50,11 @@ export default async function AnimePage({ params }: Props) {
   return (
     <main className="space-y-6">
       <div className="relative h-56 md:h-96">
-        <Image src={m.bannerImage ?? m.coverImage.extraLarge} alt="" fill unoptimized priority className="object-cover" />
+        <Image src={m.bannerImage ?? m.coverImage.extraLarge} alt={local?.cover_alt || `${title} banner`} fill unoptimized priority className="object-cover" />
         <div className="absolute inset-0 bg-gradient-to-t from-bg to-transparent" />
       </div>
       <div className="relative -mt-24 flex flex-col gap-4 px-4 md:flex-row md:px-10">
-        <Image src={m.coverImage.extraLarge} alt={title} width={200} height={300} unoptimized className="w-32 self-start rounded-md md:w-48" />
+        <Image src={m.coverImage.extraLarge} alt={local?.cover_alt || `${title} poster`} width={200} height={300} unoptimized className="w-32 self-start rounded-md md:w-48" />
         <div className="space-y-3 md:pt-24">
           <h1 className="text-3xl font-black">{title}</h1>
           <p className="text-sm text-neutral-400">{facts.filter(Boolean).join(" • ")}</p>
@@ -67,7 +73,7 @@ export default async function AnimePage({ params }: Props) {
             {episodeList.map((e) => (
               <li key={e.number}>
                 <Link href={`/watch/${watchId}/${e.number}`} className="flex items-center gap-3 rounded bg-card p-2 text-sm">
-                  {e.thumbnail_url && <img src={e.thumbnail_url} alt="" loading="lazy" className="aspect-video w-24 rounded object-cover" />}
+                  {e.thumbnail_url && <img src={e.thumbnail_url} alt={e.thumbnail_alt || `${title} episode ${e.number} thumbnail`} loading="lazy" className="aspect-video w-24 rounded object-cover" />}
                   {e.number}. {e.title ?? "Episode"}
                 </Link>
               </li>
