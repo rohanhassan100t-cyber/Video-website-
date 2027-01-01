@@ -22,7 +22,7 @@ const defaultGlobalSlots: GlobalSlot[] = [
 ];
 
 const load = cache(async (id: string, episode: string) => {
-  if (!/^[a-z0-9-]{1,160}$/i.test(id) || !/^\\d{1,5}$/.test(episode)) notFound();
+  if (!/^[a-z0-9-]{1,160}$/i.test(id) || !/^\d{1,5}$/.test(episode)) notFound();
   const db = createPublicClient();
   const numericId = Number(id);
   const selectFields = "id,title,description,cover_url,anilist_id,total_episodes,media_type,tmdb_id,season_number,seo_slug,meta_title,meta_description,og_image_url,canonical_url,cover_alt";
