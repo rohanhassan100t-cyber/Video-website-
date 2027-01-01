@@ -157,7 +157,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = current.meta_title || data.anime.meta_title || `${data.anime.title} - Episode ${episode}`;
   const description = current.meta_description || data.anime.meta_description || data.anime.description || `Watch ${data.anime.title} episode ${episode}.`;
   const image = current.og_image_url || data.anime.og_image_url || data.anime.cover_url;
-  return { title, description, alternates: current.canonical_url || data.anime.canonical_url ? { canonical: current.canonical_url || data.anime.canonical_url } : undefined,
+  return { title, description, alternates: { canonical: current.canonical_url || data.anime.canonical_url || `https://video-website-nu.vercel.app/anime/${data.anime.seo_slug || id}/${current.seo_slug || `episode-${episode}`}` },
     openGraph: { title, description, images: image ? [image] : [] }, twitter: { card: "summary_large_image", title, description, images: image ? [image] : [] } };
 }
 
@@ -167,10 +167,10 @@ export default async function WatchPage({ params }: Props) {
   const current = episodes[index];
   const previous = episodes[index - 1];
   const next = episodes[index + 1];
-  const href = (n: number) => `/watch/${id}/${n}`;
+  const href = (n: number) => `/anime/${id}/episode-${n}`;
   const note = anime.media_type === "movie" ? "Movie" : `Episode ${current.number}`;
 
-  const episodeJsonLd = { "@context": "https://schema.org", "@type": "TVEpisode", name: current.meta_title || current.title || `${anime.title} Episode ${current.number}`, episodeNumber: current.number, partOfSeries: { "@type": "TVSeries", name: anime.title }, image: current.og_image_url || current.thumbnail_url || anime.cover_url, description: current.meta_description || current.title || `Episode ${current.number} of ${anime.title}`, url: current.canonical_url || `https://video-website-nu.vercel.app/watch/${id}/${episode}` };
+  const episodeJsonLd = { "@context": "https://schema.org", "@type": "TVEpisode", name: current.meta_title || current.title || `${anime.title} Episode ${current.number}`, episodeNumber: current.number, partOfSeries: { "@type": "TVSeries", name: anime.title }, image: current.og_image_url || current.thumbnail_url || anime.cover_url, description: current.meta_description || current.title || `Episode ${current.number} of ${anime.title}`, url: current.canonical_url || `https://video-website-nu.vercel.app/anime/${anime.seo_slug || id}/${current.seo_slug || `episode-${episode}`}` };
   return (
     <main className="mx-auto max-w-7xl space-y-5 px-3 pb-10 pt-16 sm:px-5">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(episodeJsonLd).replace(/</g, "\\\\u003c") }} />
