@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
       .resize({ width: 2400, height: 2400, fit: "inside", withoutEnlargement: true })
       .webp({ quality: 82, effort: 5 })
       .toBuffer();
-    const safeName = file.name.replace(/\\.[^.]+$/, "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "").slice(0, 70) || "media";
+    const safeName = file.name.replace(/\.[^.]+$/, "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "").slice(0, 70) || "media";
     const path = `${Date.now()}-${safeName}.webp`;
     const { error } = await db.storage.from("media").upload(path, optimized, {
       contentType: "image/webp", cacheControl: "31536000", upsert: false,
@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
     if (error) return NextResponse.json({ error: "Storage upload failed" }, { status: 500 });
     const { data } = db.storage.from("media").getPublicUrl(path);
     const { data: cdnRow } = await db.from("site_settings").select("value").eq("key", "media_cdn_base_url").maybeSingle();
-    const cdnBase = typeof cdnRow?.value?.url === "string" ? cdnRow.value.url.replace(/\\/$/, "") : "";
+    const cdnBase = typeof cdnRow?.value?.url === "string" ? cdnRow.value.url.replace(/\/$/, "") : "";
     return NextResponse.json({ ok: true, path, url: cdnBase ? `${cdnBase}/${path}` : data.publicUrl, size: optimized.byteLength, format: "webp" });
   } catch {
     return NextResponse.json({ error: "Could not process this image" }, { status: 400 });
