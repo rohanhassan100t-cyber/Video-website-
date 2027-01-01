@@ -173,7 +173,7 @@ export default async function WatchPage({ params }: Props) {
   const episodeJsonLd = { "@context": "https://schema.org", "@type": "TVEpisode", name: current.meta_title || current.title || `${anime.title} Episode ${current.number}`, episodeNumber: current.number, partOfSeries: { "@type": "TVSeries", name: anime.title }, image: current.og_image_url || current.thumbnail_url || anime.cover_url, description: current.meta_description || current.title || `Episode ${current.number} of ${anime.title}`, url: current.canonical_url || `https://video-website-nu.vercel.app/watch/${id}/${episode}` };
   return (
     <main className="mx-auto max-w-7xl space-y-5 px-3 pb-10 pt-16 sm:px-5">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(episodeJsonLd).replace(/</g, "\\u003c") }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(episodeJsonLd).replace(/</g, "\\\\u003c") }} />
       <Player key={current.id} animeId={anime.id} episodeId={current.id} episodeNumber={current.number} url={current.video_url} sources={sources} subtitles={Array.isArray(current.subtitles) ? current.subtitles as { label: string; lang: string; url: string }[] : []} nextEpisodeUrl={next ? href(next.number) : undefined} introStart={current.intro_start_seconds} introEnd={current.intro_end_seconds} outroStart={current.outro_start_seconds} outroEnd={current.outro_end_seconds} entry={{ key: String(anime.id), href: href(current.number), title: anime.title, cover: anime.cover_url, note }} />
       <section className="space-y-3 rounded-xl bg-card/70 p-3 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
