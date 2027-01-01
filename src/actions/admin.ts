@@ -584,7 +584,7 @@ export async function saveSeoRobotsSettings(form: FormData) {
 
 export async function saveMediaCdnSettings(form: FormData) {
   const db = await requireAdmin();
-  const raw = String(form.get("cdn_base_url") ?? "").trim().replace(/\\/$/, "");
+  const raw = String(form.get("cdn_base_url") ?? "").trim().replace(/\/$/, "");
   let cdnBaseUrl = "";
   if (raw) {
     try {
