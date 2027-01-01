@@ -34,7 +34,9 @@ export async function POST(request: NextRequest) {
     });
     if (error) return NextResponse.json({ error: "Storage upload failed" }, { status: 500 });
     const { data } = db.storage.from("media").getPublicUrl(path);
-    return NextResponse.json({ ok: true, path, url: data.publicUrl, size: optimized.byteLength, format: "webp" });
+    const { data: cdnRow } = await db.from("site_settings").select("value").eq("key", "media_cdn_base_url").maybeSingle();
+    const cdnBase = typeof cdnRow?.value?.url === "string" ? cdnRow.value.url.replace(/\\/$/, "") : "";
+    return NextResponse.json({ ok: true, path, url: cdnBase ? `${cdnBase}/${path}` : data.publicUrl, size: optimized.byteLength, format: "webp" });
   } catch {
     return NextResponse.json({ error: "Could not process this image" }, { status: 400 });
   }
