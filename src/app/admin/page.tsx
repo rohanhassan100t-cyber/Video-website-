@@ -4,6 +4,7 @@ import { Activity, Clapperboard, Film, Plus, RadioTower, Settings2 } from "lucid
 import { signOut } from "@/actions/auth";
 import { requireAdmin } from "@/lib/auth";
 import DashboardCharts from "@/components/admin/DashboardCharts";
+import ApiProviderStatus from "@/components/admin/ApiProviderStatus";
 
 export const metadata: Metadata = { title: "Dashboard | Admin", robots: { index: false } };
 
@@ -57,6 +58,7 @@ export default async function AdminPage() {
       <Link href="/admin/sources" className="rounded-2xl border border-white/[.06] bg-[#14233a] p-5 transition hover:border-cyan-300/25"><div className="flex items-center justify-between"><span className="text-sm font-medium text-slate-400">Server checks</span><span className="grid size-10 place-items-center rounded-xl bg-emerald-400/10 text-emerald-300"><RadioTower size={19}/></span></div><p className="mt-5 text-3xl font-bold text-white">{servers.filter((s:any)=>s.status==="online").length}<span className="text-lg text-slate-500"> / {servers.length}</span></p><p className="mt-1 text-xs text-slate-500">Last recorded health results</p></Link>
       <Link href="/admin/sources" className="rounded-2xl border border-white/[.06] bg-[#14233a] p-5 transition hover:border-cyan-300/25"><div className="flex items-center justify-between"><span className="text-sm font-medium text-slate-400">Offline servers</span><span className="grid size-10 place-items-center rounded-xl bg-red-400/10 text-red-300"><Activity size={19}/></span></div><p className="mt-5 text-3xl font-bold text-white">{down.length}</p><p className="mt-1 text-xs text-slate-500">Based on latest manual check</p></Link>
     </section>
+    <ApiProviderStatus />
     <DashboardCharts growth={makeGrowth(animeRows.data??[],episodeRows.data??[])} genres={genres}/>
     <section className="grid gap-4 xl:grid-cols-[1.4fr_.6fr]">
       <div className="overflow-hidden rounded-2xl border border-white/[.06] bg-[#14233a]"><div className="flex items-center justify-between border-b border-white/[.06] px-5 py-4"><div><h2 className="font-semibold text-white">Recent activity</h2><p className="mt-1 text-xs text-slate-400">Recently added catalogue records</p></div><Link href="/admin/anime" className="text-xs font-semibold text-cyan-300 hover:text-cyan-200">View library</Link></div>{activity.length?<div className="divide-y divide-white/[.05]">{activity.map(x=><div key={x.id} className="flex items-center gap-3 px-5 py-3.5"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/[.05] text-cyan-200">{x.type==="Anime"?<Film size={16}/>:<Clapperboard size={16}/>}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-200">{x.title}</p><p className="mt-0.5 text-[11px] text-slate-500">{x.type}</p></div><span className="text-xs text-slate-500">{x.date?new Date(x.date).toLocaleDateString():"—"}</span></div>)}</div>:<div className="p-9 text-center text-sm text-slate-500">No content has been added yet.</div>}</div>
