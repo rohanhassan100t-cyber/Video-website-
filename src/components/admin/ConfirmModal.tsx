@@ -1,0 +1,8 @@
+"use client";
+import { useEffect } from "react";
+import { AlertTriangle } from "lucide-react";
+export default function ConfirmModal({open,title="Confirm action",description="Are you sure you want to continue?",confirmLabel="Confirm",danger=false,onCancel,onConfirm}:{open:boolean;title?:string;description?:string;confirmLabel?:string;danger?:boolean;onCancel:()=>void;onConfirm:()=>void}) {
+ useEffect(()=>{if(!open)return;const onKey=(e:KeyboardEvent)=>{if(e.key==="Escape")onCancel();};window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);},[open,onCancel]);
+ if(!open)return null;
+ return <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onMouseDown={e=>{if(e.target===e.currentTarget)onCancel();}}><section role="dialog" aria-modal="true" aria-labelledby="confirm-title" className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#14233a] p-5 shadow-2xl"><span className={`mb-4 grid size-10 place-items-center rounded-xl ${danger?"bg-rose-400/10 text-rose-300":"bg-cyan-400/10 text-cyan-200"}`}><AlertTriangle size={19}/></span><h2 id="confirm-title" className="font-semibold text-white">{title}</h2><p className="mt-2 text-sm leading-6 text-slate-400">{description}</p><div className="mt-5 flex justify-end gap-2"><button type="button" onClick={onCancel} className="rounded-xl border border-white/10 px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-white/5">Cancel</button><button type="button" onClick={onConfirm} className={`rounded-xl px-4 py-2 text-sm font-bold text-white ${danger?"bg-rose-600 hover:bg-rose-500":"bg-cyan-600 hover:bg-cyan-500"}`}>{confirmLabel}</button></div></section></div>;
+}
