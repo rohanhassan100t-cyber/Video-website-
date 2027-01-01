@@ -172,7 +172,7 @@ export default function Player({
         destroy = () => { hls.destroy(); hlsRef.current = null; };
       }).catch(() => { video.src = activeUrl; });
     } else {
-      setQualityOptions([{ value: "auto", label: "Source quality" }]);
+      setQualityOptions([{ value: "-1", label: "Source quality" }]);
     }
     return () => { cancelled = true; destroy(); };
   }, [activeUrl, isEmbed, reportDiagnostic, selected, switchToNextSource]);
