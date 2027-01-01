@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 import { resolveVideoApiSources, type VideoApiProvider } from "@/lib/video-api";
 
 type Props = { params: Promise<{ id: string; episode: string }> };
-type EpisodeRow = { id: number; number: number; title: string | null; video_url: string; subtitles: unknown; thumbnail_url?: string | null; intro_start_seconds?: number | null; intro_end_seconds?: number | null; outro_start_seconds?: number | null; outro_end_seconds?: number | null };
+type EpisodeRow = { id: number; number: number; title: string | null; video_url: string; subtitles: unknown; thumbnail_url?: string | null; intro_start_seconds?: number | null; intro_end_seconds?: number | null; outro_start_seconds?: number | null; outro_end_seconds?: number | null; seo_slug?: string | null; meta_title?: string | null; meta_description?: string | null; og_image_url?: string | null; canonical_url?: string | null; thumbnail_alt?: string | null };
 type GlobalSlot = { id: number; label: string; url: string; enabled: boolean };
 const defaultGlobalSlots: GlobalSlot[] = [
   { id: 1, label: "Server 1", url: "https://vidlink.pro/anime/{malId}/{episode}/{type}?fallback=true&autoplay=false", enabled: true },
@@ -26,7 +26,7 @@ const load = cache(async (id: string, episode: string) => {
   const db = createPublicClient();
   const numericId = Number(id);
   const [byLocalId, byAniListId] = await Promise.all([
-    db.from("anime").select("id,title,description,cover_url,anilist_id,total_episodes,media_type,tmdb_id,season_number").eq("id", numericId).maybeSingle(),
+    db.from("anime").select("id,title,description,cover_url,anilist_id,total_episodes,media_type,tmdb_id,season_number,seo_slug,meta_title,meta_description,og_image_url,canonical_url,cover_alt").eq("id", numericId).maybeSingle(),
     db.from("anime").select("id,title,description,cover_url,anilist_id,total_episodes,media_type,tmdb_id,season_number").eq("anilist_id", numericId).maybeSingle(),
   ]);
   if (byLocalId.error || byAniListId.error) throw new Error("Database error");
@@ -37,7 +37,7 @@ const load = cache(async (id: string, episode: string) => {
 
   const localId = anime?.id ?? null;
   const episodeResult = localId
-    ? await db.from("episodes").select("id,number,title,video_url,subtitles,thumbnail_url,intro_start_seconds,intro_end_seconds,outro_start_seconds,outro_end_seconds").eq("anime_id", localId).eq("is_active", true).order("number")
+    ? await db.from("episodes").select("id,number,title,video_url,subtitles,thumbnail_url,intro_start_seconds,intro_end_seconds,outro_start_seconds,outro_end_seconds,seo_slug,meta_title,meta_description,og_image_url,canonical_url,thumbnail_alt").eq("anime_id", localId).eq("is_active", true).order("number")
     : { data: [], error: null };
   if (episodeResult.error) throw new Error("Database error");
   const savedEpisodes = (episodeResult.data ?? []) as EpisodeRow[];
@@ -45,7 +45,7 @@ const load = cache(async (id: string, episode: string) => {
   const total = isMovie ? 1 : Math.min(Math.max(Number(anime?.total_episodes) || Number(detail?.episodes) || 0, ...savedEpisodes.map((e) => e.number), 1), 500);
   const episodes: EpisodeRow[] = Array.from({ length: total }, (_, i) => {
     const number = i + 1;
-    return savedEpisodes.find((e) => e.number === number) ?? { id: -number, number, title: null, video_url: "", subtitles: [], thumbnail_url: null, intro_start_seconds: null, intro_end_seconds: null, outro_start_seconds: null, outro_end_seconds: null };
+    return savedEpisodes.find((e) => e.number === number) ?? { id: -number, number, title: null, video_url: "", subtitles: [], thumbnail_url: null, intro_start_seconds: null, intro_end_seconds: null, outro_start_seconds: null, outro_end_seconds: null, seo_slug: null, meta_title: null, meta_description: null, og_image_url: null, canonical_url: null, thumbnail_alt: null };
   });
   const index = episodes.findIndex((e) => e.number === Number(episode));
   if (index < 0) notFound();
@@ -151,7 +151,12 @@ const load = cache(async (id: string, episode: string) => {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id, episode } = await params;
   const data = await load(id, episode);
-  return { title: `${data.anime.title} - Episode ${episode}` };
+  const current = data.episodes[data.index];
+  const title = current.meta_title || data.anime.meta_title || `${data.anime.title} - Episode ${episode}`;
+  const description = current.meta_description || data.anime.meta_description || data.anime.description || `Watch ${data.anime.title} episode ${episode}.`;
+  const image = current.og_image_url || data.anime.og_image_url || data.anime.cover_url;
+  return { title, description, alternates: current.canonical_url || data.anime.canonical_url ? { canonical: current.canonical_url || data.anime.canonical_url } : undefined,
+    openGraph: { title, description, images: image ? [image] : [] }, twitter: { card: "summary_large_image", title, description, images: image ? [image] : [] } };
 }
 
 export default async function WatchPage({ params }: Props) {
@@ -163,8 +168,10 @@ export default async function WatchPage({ params }: Props) {
   const href = (n: number) => `/watch/${id}/${n}`;
   const note = anime.media_type === "movie" ? "Movie" : `Episode ${current.number}`;
 
+  const episodeJsonLd = { "@context": "https://schema.org", "@type": "TVEpisode", name: current.meta_title || current.title || `${anime.title} Episode ${current.number}`, episodeNumber: current.number, partOfSeries: { "@type": "TVSeries", name: anime.title }, image: current.og_image_url || current.thumbnail_url || anime.cover_url, description: current.meta_description || current.title || `Episode ${current.number} of ${anime.title}`, url: current.canonical_url || `https://video-website-nu.vercel.app/watch/${id}/${episode}` };
   return (
     <main className="mx-auto max-w-7xl space-y-5 px-3 pb-10 pt-16 sm:px-5">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(episodeJsonLd).replace(/</g, "\\u003c") }} />
       <Player key={current.id} animeId={anime.id} episodeId={current.id} episodeNumber={current.number} url={current.video_url} sources={sources} subtitles={Array.isArray(current.subtitles) ? current.subtitles as { label: string; lang: string; url: string }[] : []} nextEpisodeUrl={next ? href(next.number) : undefined} introStart={current.intro_start_seconds} introEnd={current.intro_end_seconds} outroStart={current.outro_start_seconds} outroEnd={current.outro_end_seconds} entry={{ key: String(anime.id), href: href(current.number), title: anime.title, cover: anime.cover_url, note }} />
       <section className="space-y-3 rounded-xl bg-card/70 p-3 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
