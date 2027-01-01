@@ -82,6 +82,7 @@ export async function importAnime(form: FormData) {
     {
       anilist_id: m.id,
       title: m.title.english ?? m.title.romaji,
+      seo_slug: (m.title.english ?? m.title.romaji).toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
       title_english: m.title.english,
       description: m.description?.replace(/<[^>]*>/g, "") ?? null,
       cover_url: m.coverImage.extraLarge || tmdbArtwork?.posterUrl || null,
@@ -134,7 +135,7 @@ export async function bulkEpisodes(form: FormData) {
   const bad = rows.findIndex((r) => !r.success);
   if (!rows.length || bad >= 0) done(path, `Check line ${bad + 1}`);
   const { error } = await db.from("episodes").upsert(
-    rows.map((r) => ({ anime_id: animeId, number: r.data!.number, title: r.data!.title, video_url: r.data!.video_url })),
+    rows.map((r) => ({ anime_id: animeId, number: r.data!.number, title: r.data!.title, video_url: r.data!.video_url, seo_slug: r.data!.seo_slug || `episode-${r.data!.number}` })),
     { onConflict: "anime_id,number" },
   );
   done(path, error ? error.message : `${rows.length} episodes saved`);
