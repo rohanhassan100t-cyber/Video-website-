@@ -2,7 +2,9 @@
   "name": "vidbinge",
   "version": "1.0.0",
   "private": true,
-  "engines": { "node": ">=20.9.0" },
+  "engines": {
+    "node": ">=20.9.0"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -21,7 +23,8 @@
     "react-hot-toast": "^2",
     "recharts": "^3",
     "server-only": "latest",
-    "zod": "^4"
+    "zod": "^4",
+    "sharp": "^0.34.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
