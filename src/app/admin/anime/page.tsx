@@ -1,67 +1,38 @@
 import Link from "next/link";
+import { Film, Plus, Search, UploadCloud, Tv2 } from "lucide-react";
 import { deleteAnime, importAnime, saveAnime } from "@/actions/admin";
 import DeleteButton from "@/components/admin/DeleteButton";
 import { requireAdmin } from "@/lib/auth";
 
-const input = "w-full min-w-0 rounded-xl border border-white/10 bg-[#0b1120] px-4 py-3 text-sm text-slate-100 outline-none transition placeholder:text-slate-600 focus:border-red-500/60 focus:ring-2 focus:ring-red-500/10";
-const button = "rounded-xl bg-red-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-red-950/20 transition hover:bg-red-500 disabled:opacity-50";
+const input = "w-full min-w-0 rounded-xl border border-white/[.08] bg-[#0f172a] px-3.5 py-3 text-sm text-slate-100 outline-none transition placeholder:text-slate-500 focus:border-blue-400/60 focus:ring-2 focus:ring-blue-500/10";
+const primary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-950/25 transition hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 disabled:opacity-50";
+const secondary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[.035] px-4 py-2.5 text-sm font-semibold text-slate-300 transition hover:border-white/20 hover:bg-white/[.07] hover:text-white";
 
 export default async function AdminAnimePage({ searchParams }: { searchParams: Promise<{ msg?: string; edit?: string; q?: string }> }) {
   const { msg, edit, q } = await searchParams;
   const db = await requireAdmin();
-  let query = db.from("anime").select("id,title").order("created_at", { ascending: false }).limit(100);
+  let query = db.from("anime").select("id,title,media_type,fan_dub,year,cover_url,created_at").order("created_at", { ascending: false }).limit(100);
   if (q) query = query.ilike("title", `%${q}%`);
-  const [{ data: list }, { data: item }] = await Promise.all([
+  const [{ data: list, error }, { data: item }] = await Promise.all([
     query,
     db.from("anime").select("*").eq("id", Number(edit) || 0).maybeSingle(),
   ]);
-  const field = (name: string, label: string) => (
-    <input name={name} placeholder={label} aria-label={label} defaultValue={item?.[name] ?? ""} className={input} />
-  );
+  const field = (name: string, label: string, type = "text") => <label className="block space-y-1.5"><span className="text-xs font-medium text-slate-400">{label}</span><input type={type} name={name} placeholder={label} aria-label={label} defaultValue={item?.[name] ?? ""} className={input}/></label>;
 
-  return (
-    <main className="mx-auto max-w-6xl space-y-7 px-4 py-7 sm:px-7 sm:py-9">
-      {msg && <p role="status" className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm text-emerald-200">{msg}</p>}
-      <form action={importAnime} className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-[#101624] p-4 sm:flex-row">
-        <input name="anilist_id" inputMode="numeric" required placeholder="AniList ID" aria-label="AniList ID" className={input} />
-        <button className={button}>Import</button>
-      </form>
-      <form key={item?.id ?? "new"} action={saveAnime} className="space-y-2 rounded-2xl border border-white/10 bg-[#101624] p-5 sm:p-6">
-        <h2 className="text-lg font-bold tracking-tight text-white">{item ? "Edit title" : "Add title"}</h2>
-        <input type="hidden" name="id" value={item?.id ?? ""} />
-        {field("title", "Title")}
-        <input type="hidden" name="fan_dub" value="false" />        <label className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#0b1120] px-4 py-3 text-sm text-slate-200">          <input type="checkbox" name="fan_dub" value="true" defaultChecked={item?.fan_dub === true} className="size-4 accent-rose-500" />          Show this title in Fan Dub category        </label>        <select name="media_type" aria-label="Type" defaultValue={item?.media_type ?? "anime"} className={input}>
-          <option value="anime">Anime</option>
-          <option value="movie">Movie</option>
-          <option value="series">Series</option>
-        </select>
-        <textarea name="description" placeholder="Description" aria-label="Description" defaultValue={item?.description ?? ""} rows={4} className={input} />
-        {field("cover_url", "Cover image URL")}
-        {field("banner_url", "Banner image URL")}
-        {field("trailer_url", "Trailer URL")}
-        <input name="genres" placeholder="Genres (comma separated)" aria-label="Genres" defaultValue={item?.genres?.join(", ") ?? ""} className={input} />
-        {field("year", "Year")}
-        {field("total_episodes", "Total episodes")}        {field("tmdb_id", "TMDB ID (required for VidLink TV / Movie)")}        {field("season_number", "Season number (TV Series, default 1)") }
-        <button className={button}>Save</button>
-        {item && <Link href="/admin/anime" className="ml-3 text-sm font-semibold text-slate-400 hover:text-white">Cancel</Link>}
-      </form>
-      <form className="flex gap-2">
-        <input name="q" defaultValue={q} placeholder="Search titles" aria-label="Search titles" className={input} />
-        <button className={button}>Search</button>
-      </form>
-      <ul className="space-y-2">
-        {list?.map((a) => (
-          <li key={a.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-[#111827] p-4">
-            <span className="min-w-0 flex-1 truncate font-semibold text-slate-100">{a.title}</span>
-            <Link href={`/admin/episodes?anime=${a.id}`} className="text-sm font-semibold text-rose-300 hover:text-white">Episodes</Link>
-            <Link href={`/admin/anime?edit=${a.id}`} className="text-sm font-semibold text-slate-300 hover:text-white">Edit</Link>
-            <form action={deleteAnime}>
-              <input type="hidden" name="id" value={a.id} />
-              <DeleteButton />
-            </form>
-          </li>
-        ))}
-      </ul>
-    </main>
-  );
+  return <main className="mx-auto w-full max-w-[1440px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+    <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[.18em] text-blue-300"><Film size={14}/> Content library</div><h1 className="text-3xl font-bold tracking-tight text-white">Anime library</h1><p className="mt-2 text-sm text-slate-400">Manage titles, metadata and catalogue visibility.</p></div><a href="#anime-editor" className={primary}><Plus size={16}/> Add title</a></header>
+    {msg && <div role="status" className="rounded-xl border border-emerald-400/20 bg-emerald-400/[.07] px-4 py-3 text-sm text-emerald-200">{msg}</div>}
+    <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="space-y-4">
+        <form action={importAnime} className="rounded-2xl border border-white/[.07] bg-[#1e293b]/60 p-4"><div className="mb-3 flex items-center gap-2"><UploadCloud size={17} className="text-blue-300"/><h2 className="text-sm font-semibold text-white">Import from AniList</h2></div><div className="flex flex-col gap-2 sm:flex-row"><input name="anilist_id" inputMode="numeric" required placeholder="Enter AniList ID" aria-label="AniList ID" className={input}/><button className={primary}>Import title</button></div></form>
+        <form className="flex flex-col gap-2 sm:flex-row"><label className="relative min-w-0 flex-1"><Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500"/><input name="q" defaultValue={q} placeholder="Search anime titles..." aria-label="Search anime titles" className={input+" pl-10"}/></label><button className={secondary}><Search size={15}/> Search</button>{q && <Link href="/admin/anime" className={secondary}>Clear</Link>}</form>
+        <div className="overflow-hidden rounded-2xl border border-white/[.07] bg-[#1e293b]/55">
+          <div className="flex items-center justify-between border-b border-white/[.06] px-4 py-4 sm:px-5"><div><h2 className="font-semibold text-white">All titles</h2><p className="mt-1 text-xs text-slate-500">{list?.length ?? 0} shown · newest first</p></div><span className="rounded-lg border border-white/[.07] bg-white/[.03] px-2.5 py-1 text-xs text-slate-400">Library</span></div>
+          {error ? <div className="p-8 text-center text-sm text-red-300">Could not load anime records. Please refresh and try again.</div> : !list?.length ? <div className="flex flex-col items-center px-5 py-12 text-center"><span className="mb-3 grid size-12 place-items-center rounded-2xl bg-white/[.04] text-slate-500"><Film size={21}/></span><p className="font-semibold text-slate-200">No anime found</p><p className="mt-1 text-sm text-slate-500">{q ? "Try a different search term." : "Import a title from AniList or add one manually."}</p></div> :
+          <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left"><thead className="sticky top-0 bg-[#172235] text-[11px] uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-3 font-semibold">Title</th><th className="px-4 py-3 font-semibold">Type</th><th className="px-4 py-3 font-semibold">Year</th><th className="px-4 py-3 font-semibold">Category</th><th className="px-5 py-3 text-right font-semibold">Actions</th></tr></thead><tbody className="divide-y divide-white/[.05]">{list.map((a:any)=><tr key={a.id} className="transition hover:bg-white/[.025]"><td className="max-w-[280px] px-5 py-3.5"><div className="flex items-center gap-3">{a.cover_url ? <img src={a.cover_url} alt="" className="h-12 w-9 rounded-md bg-slate-800 object-cover"/> : <span className="grid h-12 w-9 place-items-center rounded-md bg-white/[.05] text-slate-500"><Film size={15}/></span>}<span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-100">{a.title}</span><span className="mt-1 block font-mono text-[10px] text-slate-500">ID {a.id}</span></span></div></td><td className="px-4 py-3.5"><span className="rounded-lg border border-white/[.07] bg-white/[.035] px-2 py-1 text-xs text-slate-300">{a.media_type || "anime"}</span></td><td className="px-4 py-3.5 text-sm text-slate-400">{a.year || "—"}</td><td className="px-4 py-3.5">{a.fan_dub ? <span className="rounded-lg border border-violet-400/20 bg-violet-400/10 px-2 py-1 text-xs font-medium text-violet-200">Fan Dub</span> : <span className="text-xs text-slate-500">Standard</span>}</td><td className="px-5 py-3.5"><div className="flex items-center justify-end gap-3 whitespace-nowrap"><Link href={`/admin/episodes?anime=${a.id}`} className="text-xs font-semibold text-blue-300 hover:text-blue-200">Episodes</Link><Link href={`/admin/anime?edit=${a.id}`} className="text-xs font-semibold text-slate-300 hover:text-white">Edit</Link><form action={deleteAnime}><input type="hidden" name="id" value={a.id}/><DeleteButton/></form></div></td></tr>)}</tbody></table></div>}
+        </div>
+      </div>
+      <aside id="anime-editor" className="h-fit rounded-2xl border border-white/[.07] bg-[#1e293b]/60 p-4 sm:p-5"><div className="mb-4 flex items-center gap-2"><span className="grid size-9 place-items-center rounded-xl bg-blue-500/10 text-blue-300"><Tv2 size={17}/></span><div><h2 className="font-semibold text-white">{item ? "Edit title" : "Add title"}</h2><p className="text-xs text-slate-500">Catalogue information</p></div></div><form key={item?.id ?? "new"} action={saveAnime} className="space-y-3"><input type="hidden" name="id" value={item?.id ?? ""}/><label className="block space-y-1.5"><span className="text-xs font-medium text-slate-400">Title</span><input name="title" required placeholder="Anime title" defaultValue={item?.title ?? ""} className={input}/></label><input type="hidden" name="fan_dub" value="false"/><label className="flex items-center gap-3 rounded-xl border border-white/[.07] bg-[#0f172a] px-3.5 py-3 text-sm text-slate-300"><input type="checkbox" name="fan_dub" value="true" defaultChecked={item?.fan_dub===true} className="size-4 accent-blue-500"/> Fan Dub category</label><label className="block space-y-1.5"><span className="text-xs font-medium text-slate-400">Media type</span><select name="media_type" defaultValue={item?.media_type ?? "anime"} className={input}><option value="anime">Anime</option><option value="movie">Movie</option><option value="series">TV Series</option></select></label><label className="block space-y-1.5"><span className="text-xs font-medium text-slate-400">Description</span><textarea name="description" placeholder="Description" defaultValue={item?.description ?? ""} rows={3} className={input}/></label>{field("cover_url","Cover image URL")}{field("banner_url","Banner image URL")}{field("trailer_url","Trailer URL")}<label className="block space-y-1.5"><span className="text-xs font-medium text-slate-400">Genres</span><input name="genres" placeholder="Action, Adventure..." defaultValue={item?.genres?.join(", ") ?? ""} className={input}/></label><div className="grid grid-cols-2 gap-2">{field("year","Year","number")}{field("total_episodes","Episodes","number")}</div>{field("tmdb_id","TMDB ID")}{field("season_number","Season number","number")}<div className="flex gap-2 border-t border-white/[.06] pt-4"><button className={primary+" flex-1"}>{item ? "Save changes" : "Create title"}</button>{item && <Link href="/admin/anime" className={secondary}>Cancel</Link>}</div></form></aside>
+    </section>
+  </main>;
 }
