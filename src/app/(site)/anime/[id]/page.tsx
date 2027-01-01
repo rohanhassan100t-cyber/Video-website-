@@ -11,9 +11,15 @@ import { createPublicClient } from "@/lib/supabase/public";
 type Props = { params: Promise<{ id: string }> };
 
 const load = cache(async (id: string) => {
-  if (!/^\d{1,9}$/.test(id)) notFound();
+  if (!/^[a-z0-9-]{1,160}$/i.test(id)) notFound();
   try {
-    return await getDetail(Number(id));
+    let anilistId = Number(id);
+    if (!Number.isInteger(anilistId) || anilistId < 1) {
+      const { data } = await createPublicClient().from("anime").select("anilist_id").eq("seo_slug", id).maybeSingle();
+      if (!data?.anilist_id) notFound();
+      anilistId = data.anilist_id;
+    }
+    return await getDetail(anilistId);
   } catch (error) {
     if (error instanceof NotFoundError) notFound();
     throw error;
