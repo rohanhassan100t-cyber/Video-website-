@@ -22,21 +22,19 @@ export async function POST(request: NextRequest) {
 
   try {
     const original = Buffer.from(await file.arrayBuffer());
-    const optimized = await sharp(original, { limitInputPixels: 40000000 })
-      .rotate()
-      .resize({ width: 2400, height: 2400, fit: "inside", withoutEnlargement: true })
-      .webp({ quality: 82, effort: 5 })
-      .toBuffer();
+    const pipeline = sharp(original, { limitInputPixels: 40000000 }).rotate().resize({ width: 2400, height: 2400, fit: "inside", withoutEnlargement: true });
+    const format = form.get("format") === "avif" ? "avif" : "webp";
+    const optimized = format === "avif" ? await pipeline.avif({ quality: 55, effort: 4 }).toBuffer() : await pipeline.webp({ quality: 82, effort: 5 }).toBuffer();
     const safeName = file.name.replace(/\.[^.]+$/, "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "").slice(0, 70) || "media";
-    const path = `${Date.now()}-${safeName}.webp`;
+    const path = `${Date.now()}-${safeName}.${format}`;
     const { error } = await db.storage.from("media").upload(path, optimized, {
-      contentType: "image/webp", cacheControl: "31536000", upsert: false,
+      contentType: format === "avif" ? "image/avif" : "image/webp", cacheControl: "31536000", upsert: false,
     });
     if (error) return NextResponse.json({ error: "Storage upload failed" }, { status: 500 });
     const { data } = db.storage.from("media").getPublicUrl(path);
     const { data: cdnRow } = await db.from("site_settings").select("value").eq("key", "media_cdn_base_url").maybeSingle();
     const cdnBase = typeof cdnRow?.value?.url === "string" ? cdnRow.value.url.replace(/\/$/, "") : "";
-    return NextResponse.json({ ok: true, path, url: cdnBase ? `${cdnBase}/${path}` : data.publicUrl, size: optimized.byteLength, format: "webp" });
+    return NextResponse.json({ ok: true, path, url: cdnBase ? `${cdnBase}/${path}` : data.publicUrl, size: optimized.byteLength, format });
   } catch {
     return NextResponse.json({ error: "Could not process this image" }, { status: 400 });
   }
