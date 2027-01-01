@@ -439,3 +439,111 @@ export async function addBlakiteFromSingleUrl(form: FormData) {
     : await db.from("episode_video_sources").insert(row);
   done(path, result.error ? result.error.message : "Episode saved. Embed, Stream and Download links were generated automatically.");
 }
+
+const bulkAnimeIds = (form: FormData) => [...new Set(form.getAll("ids").map((v) => Number(v)).filter((id) => Number.isInteger(id) && id > 0))].slice(0, 500);
+
+export async function bulkAnimeAction(form: FormData) {
+  const db = await requireAdmin();
+  const ids = bulkAnimeIds(form);
+  const action = String(form.get("bulk_action") ?? "");
+  if (!ids.length) done("/admin/anime", "Select at least one series");
+  if (action === "delete") {
+    const { error } = await db.from("anime").delete().in("id", ids);
+    done("/admin/anime", error ? error.message : `${ids.length} series deleted`);
+  }
+  if (action === "fan_dub_on" || action === "fan_dub_off") {
+    const { error } = await db.from("anime").update({ fan_dub: action === "fan_dub_on" }).in("id", ids);
+    done("/admin/anime", error ? error.message : `Fan Dub updated for ${ids.length} series`);
+  }
+  done("/admin/anime", "Unsupported bulk action");
+}
+
+function parseCsvRows(source: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [], cell = "", quoted = false;
+  for (let i = 0; i < source.length; i++) {
+    const ch = source[i];
+    if (ch === '"' && quoted && source[i + 1] === '"') { cell += '"'; i++; }
+    else if (ch === '"') quoted = !quoted;
+    else if (ch === "," && !quoted) { row.push(cell); cell = ""; }
+    else if ((ch === "\n" || ch === "\r") && !quoted) {
+      if (ch === "\r" && source[i + 1] === "\n") i++;
+      row.push(cell); if (row.some((v) => v.trim())) rows.push(row);
+      row = []; cell = "";
+    } else cell += ch;
+  }
+  row.push(cell); if (row.some((v) => v.trim())) rows.push(row);
+  return rows;
+}
+
+export async function importAnimeFile(form: FormData) {
+  const db = await requireAdmin();
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size < 1 || file.size > 2 * 1024 * 1024) done("/admin/anime", "Choose a file smaller than 2 MB");
+  const text = await file.text();
+  const allowedAnime = (row: Record<string, unknown>) => ({
+    title: String(row.title ?? "").trim(),
+    media_type: ["anime", "movie", "series"].includes(String(row.media_type)) ? String(row.media_type) : "anime",
+    fan_dub: row.fan_dub === true || row.fan_dub === "true",
+    description: row.description ? String(row.description) : null,
+    cover_url: row.cover_url ? String(row.cover_url) : null,
+    banner_url: row.banner_url ? String(row.banner_url) : null,
+    trailer_url: row.trailer_url ? String(row.trailer_url) : null,
+    genres: Array.isArray(row.genres) ? row.genres : String(row.genres ?? "").split(",").map((g) => g.trim()).filter(Boolean),
+    year: row.year ? Number(row.year) : null,
+    total_episodes: row.total_episodes ? Number(row.total_episodes) : null,
+    tmdb_id: row.tmdb_id ? Number(row.tmdb_id) : null,
+    season_number: row.season_number ? Number(row.season_number) : 1,
+  });
+  let animeRows: Record<string, unknown>[] = [];
+  let episodeRows: Record<string, unknown>[] = [];
+  if (file.name.toLowerCase().endsWith(".csv")) {
+    const rows = parseCsvRows(text);
+    const headers = (rows.shift() ?? []).map((h) => h.trim());
+    animeRows = rows.map((values) => Object.fromEntries(headers.map((h, i) => [h, values[i] ?? ""])));
+  } else {
+    try {
+      const parsed = JSON.parse(text);
+      animeRows = Array.isArray(parsed) ? parsed : parsed.anime;
+      episodeRows = Array.isArray(parsed?.episodes) ? parsed.episodes : [];
+    } catch { done("/admin/anime", "Invalid JSON file"); }
+  }
+  if (!Array.isArray(animeRows) || animeRows.length < 1 || animeRows.length > 500) done("/admin/anime", "File must contain 1–500 anime records");
+  const idMap = new Map<number, number>();
+  let imported = 0;
+  for (const raw of animeRows) {
+    const row = allowedAnime(raw);
+    if (!row.title || row.title.length > 300 || (row.cover_url && !link.safeParse(row.cover_url).success) || (row.banner_url && !link.safeParse(row.banner_url).success) || (row.trailer_url && !link.safeParse(row.trailer_url).success)) {
+      done("/admin/anime", "Import stopped: check anime title and image/video URLs");
+    }
+    const { data, error } = await db.from("anime").insert(row).select("id").single();
+    if (error || !data) done("/admin/anime", error?.message ?? "Could not import anime");
+    const oldId = Number(raw.id);
+    if (oldId > 0) idMap.set(oldId, Number(data.id));
+    imported++;
+  }
+  let episodesImported = 0;
+  if (episodeRows.length) {
+    if (episodeRows.length > 2000) done("/admin/anime", "JSON file may contain at most 2,000 episodes");
+    const rows = episodeRows.map((raw) => ({
+      anime_id: idMap.get(Number(raw.anime_id)),
+      number: Number(raw.number),
+      title: raw.title ? String(raw.title) : null,
+      video_url: String(raw.video_url ?? ""),
+      thumbnail_url: raw.thumbnail_url ? String(raw.thumbnail_url) : null,
+      duration: raw.duration ? Number(raw.duration) : null,
+      subtitles: Array.isArray(raw.subtitles) ? raw.subtitles : [],
+      is_active: raw.is_active !== false,
+    }));
+    if (rows.some((r) => !r.anime_id || !Number.isInteger(r.number) || r.number < 1 || !link.safeParse(r.video_url).success || (r.thumbnail_url && !link.safeParse(r.thumbnail_url).success))) {
+      done("/admin/anime", "Episode import needs matching exported anime IDs and valid video URLs");
+    }
+    for (let i = 0; i < rows.length; i += 100) {
+      const { error } = await db.from("episodes").insert(rows.slice(i, i + 100));
+      if (error) done("/admin/anime", error.message);
+      episodesImported += Math.min(100, rows.length - i);
+    }
+  }
+  done("/admin/anime", `Imported ${imported} anime and ${episodesImported} episodes`);
+}
+
