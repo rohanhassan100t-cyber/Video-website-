@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 import { resolveVideoApiSources, type VideoApiProvider } from "@/lib/video-api";
 
 type Props = { params: Promise<{ id: string; episode: string }> };
-type EpisodeRow = { id: number; number: number; title: string | null; video_url: string; subtitles: unknown; thumbnail_url?: string | null };
+type EpisodeRow = { id: number; number: number; title: string | null; video_url: string; subtitles: unknown; thumbnail_url?: string | null; intro_start_seconds?: number | null; intro_end_seconds?: number | null; outro_start_seconds?: number | null; outro_end_seconds?: number | null };
 type GlobalSlot = { id: number; label: string; url: string; enabled: boolean };
 const defaultGlobalSlots: GlobalSlot[] = [
   { id: 1, label: "Server 1", url: "https://vidlink.pro/anime/{malId}/{episode}/{type}?fallback=true&autoplay=false", enabled: true },
@@ -37,7 +37,7 @@ const load = cache(async (id: string, episode: string) => {
 
   const localId = anime?.id ?? null;
   const episodeResult = localId
-    ? await db.from("episodes").select("id,number,title,video_url,subtitles,thumbnail_url").eq("anime_id", localId).eq("is_active", true).order("number")
+    ? await db.from("episodes").select("id,number,title,video_url,subtitles,thumbnail_url,intro_start_seconds,intro_end_seconds,outro_start_seconds,outro_end_seconds").eq("anime_id", localId).eq("is_active", true).order("number")
     : { data: [], error: null };
   if (episodeResult.error) throw new Error("Database error");
   const savedEpisodes = (episodeResult.data ?? []) as EpisodeRow[];
@@ -45,7 +45,7 @@ const load = cache(async (id: string, episode: string) => {
   const total = isMovie ? 1 : Math.min(Math.max(Number(anime?.total_episodes) || Number(detail?.episodes) || 0, ...savedEpisodes.map((e) => e.number), 1), 500);
   const episodes: EpisodeRow[] = Array.from({ length: total }, (_, i) => {
     const number = i + 1;
-    return savedEpisodes.find((e) => e.number === number) ?? { id: -number, number, title: null, video_url: "", subtitles: [], thumbnail_url: null };
+    return savedEpisodes.find((e) => e.number === number) ?? { id: -number, number, title: null, video_url: "", subtitles: [], thumbnail_url: null, intro_start_seconds: null, intro_end_seconds: null, outro_start_seconds: null, outro_end_seconds: null };
   });
   const index = episodes.findIndex((e) => e.number === Number(episode));
   if (index < 0) notFound();
@@ -165,7 +165,7 @@ export default async function WatchPage({ params }: Props) {
 
   return (
     <main className="mx-auto max-w-7xl space-y-5 px-3 pb-10 pt-16 sm:px-5">
-      <Player key={current.id} episodeId={current.id} url={current.video_url} sources={sources} subtitles={Array.isArray(current.subtitles) ? current.subtitles as { label: string; lang: string; url: string }[] : []} entry={{ key: String(id), href: href(current.number), title: anime.title, cover: anime.cover_url, note }} />
+      <Player key={current.id} animeId={anime.id} episodeId={current.id} episodeNumber={current.number} url={current.video_url} sources={sources} subtitles={Array.isArray(current.subtitles) ? current.subtitles as { label: string; lang: string; url: string }[] : []} nextEpisodeUrl={next ? href(next.number) : undefined} introStart={current.intro_start_seconds} introEnd={current.intro_end_seconds} outroStart={current.outro_start_seconds} outroEnd={current.outro_end_seconds} entry={{ key: String(anime.id), href: href(current.number), title: anime.title, cover: anime.cover_url, note }} />
       <section className="space-y-3 rounded-xl bg-card/70 p-3 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0"><h1 className="truncate text-lg font-bold sm:text-2xl">{anime.title}</h1><p className="mt-1 text-sm text-neutral-400">{current.title ? `Episode ${current.number} · ${current.title}` : note}</p></div>
