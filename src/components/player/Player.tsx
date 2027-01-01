@@ -114,7 +114,7 @@ export default function Player({
     if (!video || !Number.isFinite(video.duration) || video.duration <= 0 || (!force && Date.now() - lastSave.current < 8000)) return;
     lastSave.current = Date.now();
     const completed = video.currentTime / video.duration >= 0.9;
-    const progress: Progress = { ...entry, key: String(animeId), time: video.currentTime, duration: video.duration, completed, updatedAt: Date.now() };
+    const progress: Progress = { ...entry, key: `${animeId}:${episodeNumber}`, time: video.currentTime, duration: video.duration, completed, updatedAt: Date.now() };
     saveProgress(progress);
     void fetch("/api/playback-progress", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -135,7 +135,7 @@ export default function Player({
       }
     } catch {}
     if (!time) {
-      const old = read<Progress>(PROGRESS_KEY).find((p) => p.key === String(animeId) && !p.completed);
+      const old = read<Progress>(PROGRESS_KEY).find((p) => p.key === `${animeId}:${episodeNumber}` && !p.completed);
       if (old) time = old.time;
     }
     if (time > 5 && Number.isFinite(video.duration) && time < video.duration - 5) video.currentTime = time;
@@ -262,7 +262,6 @@ export default function Player({
     return () => { if (nextTimer.current) window.clearTimeout(nextTimer.current); };
   }, [nextCountdown, nextEpisodeUrl]);
 
-  const video = videoRef.current;
   const showSkipIntro = !isEmbed && introStart != null && introEnd != null && playbackTime >= introStart && playbackTime < introEnd;
   const showSkipOutro = !isEmbed && outroStart != null && outroEnd != null && playbackTime >= outroStart && playbackTime < outroEnd;
 
