@@ -12,7 +12,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const id = item.seo_slug || item.anilist_id || item.id;
     rows.push({ url: item.canonical_url || `${base}/anime/${id}`, lastModified: item.created_at ? new Date(item.created_at) : undefined, changeFrequency: "weekly", priority: 0.8 });
     for (const episode of (item.episodes ?? []).filter((e: { is_active?: boolean }) => e.is_active !== false)) {
-      rows.push({ url: episode.canonical_url || (`${base}/anime/${item.seo_slug || item.id}/${episode.seo_slug || `episode-${episode.number}`}`), changeFrequency: "monthly", priority: 0.5 });
+      rows.push({ url: episode.canonical_url || `${base}/watch/${item.seo_slug || item.id}/${episode.number}`, changeFrequency: "monthly", priority: 0.5 });
     }
   }
   return rows;
