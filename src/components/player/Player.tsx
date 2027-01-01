@@ -14,7 +14,7 @@ export default function Player({ episodeId, url, sources = [], subtitles, entry 
   const viewed = useRef(false);
   const lastSave = useRef(0);
   const attemptedSources = useRef<Set<number>>(new Set());
-  const embedFallbackTimer = useRef<ReturnType<typeof window.setTimeout> | null>(null);
+  const embedFallbackTimer = useRef<number | null>(null);
   const allSources = useMemo(() => [
     ...(url ? [{ id: 0, label: "Default source", video_url: url }] : []),
     ...sources.filter((source) => source.video_url && source.video_url !== url),
