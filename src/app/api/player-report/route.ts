@@ -8,7 +8,7 @@ export async function POST(request: NextRequest) {
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
   const episodeId = Number(body.episodeId);
   const animeId = Number(body.animeId);
-  if (!Number.isInteger(episodeId) || episodeId < 1 || !Number.isInteger(animeId) || animeId < 1) {
+  if (!Number.isInteger(episodeId) || episodeId < 0 || !Number.isInteger(animeId) || animeId < 1) {
     return NextResponse.json({ error: "Invalid episode" }, { status: 400 });
   }
   const sourceLabel = typeof body.sourceLabel === "string" ? body.sourceLabel.slice(0, 80) : "Unknown";
