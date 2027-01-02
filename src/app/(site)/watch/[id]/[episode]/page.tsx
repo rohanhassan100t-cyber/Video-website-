@@ -205,7 +205,7 @@ export default async function WatchPage({ params }: Props) {
         {anime.description && <p className="line-clamp-3 text-sm leading-6 text-neutral-400">{anime.description}</p>}
       </section>
       {anime.media_type !== "movie" && (
-        <EpisodeSelector episodes={episodes} currentNumber={current.number} href={href} />
+        <EpisodeSelector episodes={episodes} currentNumber={current.number} hrefBase={`/anime/${id}`} />
       )}
     </main>
   );
