@@ -4,9 +4,9 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 
 type Episode = { id: number; number: number; title: string | null; thumbnail_url?: string | null };
-type Props = { episodes: Episode[]; currentNumber: number; href: (number: number) => string };
+type Props = { episodes: Episode[]; currentNumber: number; hrefBase: string };
 
-export default function EpisodeSelector({ episodes, currentNumber, href }: Props) {
+export default function EpisodeSelector({ episodes, currentNumber, hrefBase }: Props) {
   const [showAll, setShowAll] = useState(false);
   const visibleEpisodes = useMemo(() => {
     if (showAll) return episodes;
@@ -35,7 +35,7 @@ export default function EpisodeSelector({ episodes, currentNumber, href }: Props
         {visibleEpisodes.map((episode) => (
           <Link
             key={episode.number}
-            href={href(episode.number)}
+            href={`${hrefBase}/episode-${episode.number}`}
             aria-current={episode.number === currentNumber ? "page" : undefined}
             className={`flex min-h-14 min-w-0 items-center gap-2 rounded-lg border px-3 py-2 transition-colors ${episode.number === currentNumber ? "border-brand bg-brand/10" : "border-white/10 bg-card hover:border-white/30"}`}
           >
