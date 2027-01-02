@@ -25,24 +25,42 @@ const load = cache(async (id: string, episode: string) => {
   if (!/^[a-z0-9-]{1,160}$/i.test(id) || !/^\d{1,5}$/.test(episode)) notFound();
   const db = createPublicClient();
   const numericId = Number(id);
-  const selectFields = "id,title,description,cover_url,anilist_id,total_episodes,media_type,tmdb_id,season_number,seo_slug,meta_title,meta_description,og_image_url,canonical_url,cover_alt";
+  type AnimeRow = { id: number; title: string; description: string | null; cover_url: string | null; anilist_id: number | null; total_episodes: number | null; media_type: string | null; tmdb_id?: number | null; season_number?: number | null; seo_slug?: string | null; meta_title?: string | null; meta_description?: string | null; og_image_url?: string | null; canonical_url?: string | null; cover_alt?: string | null };
+  const fullAnimeFields = "id,title,description,cover_url,anilist_id,total_episodes,media_type,tmdb_id,season_number,seo_slug,meta_title,meta_description,og_image_url,canonical_url,cover_alt";
+  const coreAnimeFields = "id,title,description,cover_url,anilist_id,total_episodes,media_type";
+  const findAnime = async (column: "id" | "anilist_id" | "seo_slug", value: number | string): Promise<AnimeRow | null> => {
+    const full = await db.from("anime").select(fullAnimeFields).eq(column, value).maybeSingle();
+    if (!full.error) return (full.data as AnimeRow | null) ?? null;
+    // SEO/TMDB columns are optional enhancements. Older databases must still be able to serve episodes.
+    if (column === "seo_slug") return null;
+    const core = await db.from("anime").select(coreAnimeFields).eq(column, value).maybeSingle();
+    if (core.error) throw new Error(`Anime lookup failed (${core.error.code})`);
+    return (core.data as AnimeRow | null) ?? null;
+  };
   const [byLocalId, byAniListId, bySlug] = await Promise.all([
-    Number.isInteger(numericId) && numericId > 0 ? db.from("anime").select(selectFields).eq("id", numericId).maybeSingle() : Promise.resolve({ data: null, error: null }),
-    Number.isInteger(numericId) && numericId > 0 ? db.from("anime").select(selectFields).eq("anilist_id", numericId).maybeSingle() : Promise.resolve({ data: null, error: null }),
-    db.from("anime").select(selectFields).eq("seo_slug", id).maybeSingle(),
+    Number.isInteger(numericId) && numericId > 0 ? findAnime("id", numericId) : Promise.resolve(null),
+    Number.isInteger(numericId) && numericId > 0 ? findAnime("anilist_id", numericId) : Promise.resolve(null),
+    findAnime("seo_slug", id),
   ]);
-  if (byLocalId.error || byAniListId.error || bySlug.error) throw new Error("Database error");
-  const anime = byLocalId.data ?? byAniListId.data ?? bySlug.data;
+  const anime = byLocalId ?? byAniListId ?? bySlug;
   const anilistId = anime?.anilist_id ?? (!anime && numericId > 0 ? numericId : null);
   const detail = anilistId && anime?.media_type !== "movie" && anime?.media_type !== "series" ? await getDetail(Number(anilistId)).catch(() => null) : null;
   if (!anime && !detail) notFound();
 
   const localId = anime?.id ?? null;
-  const episodeResult = localId
-    ? await db.from("episodes").select("id,number,title,video_url,subtitles,thumbnail_url,intro_start_seconds,intro_end_seconds,outro_start_seconds,outro_end_seconds,seo_slug,meta_title,meta_description,og_image_url,canonical_url,thumbnail_alt").eq("anime_id", localId).eq("is_active", true).order("number")
-    : { data: [], error: null };
-  if (episodeResult.error) throw new Error("Database error");
-  const savedEpisodes = (episodeResult.data ?? []) as EpisodeRow[];
+  let episodeRows: EpisodeRow[] = [];
+  if (localId) {
+    const enhancedEpisodes = await db.from("episodes").select("id,number,title,video_url,subtitles,thumbnail_url,intro_start_seconds,intro_end_seconds,outro_start_seconds,outro_end_seconds,seo_slug,meta_title,meta_description,og_image_url,canonical_url,thumbnail_alt").eq("anime_id", localId).eq("is_active", true).order("number");
+    if (!enhancedEpisodes.error) {
+      episodeRows = (enhancedEpisodes.data ?? []) as EpisodeRow[];
+    } else {
+      // Keep playback working if optional player/SEO migrations have not been applied yet.
+      const basicEpisodes = await db.from("episodes").select("id,number,title,video_url,subtitles,thumbnail_url").eq("anime_id", localId).eq("is_active", true).order("number");
+      if (basicEpisodes.error) throw new Error(`Episode lookup failed (${basicEpisodes.error.code})`);
+      episodeRows = (basicEpisodes.data ?? []) as EpisodeRow[];
+    }
+  }
+  const savedEpisodes = episodeRows;
   const isMovie = anime?.media_type === "movie";
   const total = isMovie ? 1 : Math.min(Math.max(Number(anime?.total_episodes) || Number(detail?.episodes) || 0, ...savedEpisodes.map((e) => e.number), 1), 500);
   const episodes: EpisodeRow[] = Array.from({ length: total }, (_, i) => {
