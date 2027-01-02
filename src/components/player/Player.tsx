@@ -296,7 +296,7 @@ export default function Player({
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-card p-3">
         <label className="flex items-center gap-2 text-xs text-neutral-400">Server
           <select aria-label="Video server" value={selected?.id ?? ""} onChange={(event) => { attemptedSources.current.clear(); setSelectedId(Number(event.target.value)); setEmbedState("loading"); }} className="max-w-48 rounded-lg border border-white/10 bg-black/40 px-2 py-2 text-sm text-white">
-            {visibleSources.map((source) => <option key={source.id} value={source.id}>{source.label}</option>)}
+            {visibleSources.map((source) => <option key={source.id} value={source.id}>{source.label.replace(/\s*\((Sub|Dub)\)$/i, "")}</option>)}
           </select>
         </label>
         {!isEmbed && <>
