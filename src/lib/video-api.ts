@@ -64,7 +64,7 @@ async function resolveAnivexa(provider: VideoApiProvider, anilistId: number, epi
         if (!rawStream || typeof rawStream !== "object") return [];
         const stream = rawStream as Record<string, unknown>;
         const url = typeof stream.url === "string" ? stream.url : "";
-        if (!url.startsWith("https://")) return [];
+        if (!url.startsWith("https://") || stream.isActive === false) return [];
         const type = String(stream.type ?? "").toLowerCase();
         const server = typeof stream.server === "string" && stream.server.trim() ? stream.server.trim() : providerKey;
         return [{
