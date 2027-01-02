@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-type MediaFile = { name: string; created_at?: string; metadata?: { size?: number; mimetype?: string } | null; url: string };
+type MediaFile = { name: string; created_at?: string | null; metadata?: { size?: number; mimetype?: string } | null; url: string };
 
 function formatBytes(bytes: number) {
   if (!bytes) return "Unknown size";
